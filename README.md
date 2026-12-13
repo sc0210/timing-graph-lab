@@ -193,7 +193,7 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | `scripts/plot_results.py` | The three §12.1 figures: runtime vs size, parallel speedup, incremental speedup (needs matplotlib) |
 | `env.sh` | Sourceable shell environment: PATH, variables, `tgl_*` helpers |
 | `.github/` | CI workflows: Linux (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite) and macOS (quick start with/without oneTBB, ASan/UBSan); issue and PR templates |
-| `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C), `narrow_levels` (Exp. D), `layout` and `layout_ordered` (Exp. F) |
+| `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C), `narrow_levels` (Exp. D), `layout`, `layout_incremental` and `layout_ordered` (Exp. F) |
 | `docs/experiment_protocol.md` | What exactly each phase times, statistics, environment recording |
 | `docs/validation_report.md` | Test levels, gate results, bugs found, verification evidence |
 | `docs/report.md` | Pilot experiment report in the §12.2 template, one section per experiment |
@@ -209,7 +209,7 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | Exp. D — threads + oneTBB | `parallel_tbb.json` | as above, plus `tbb` and `tbb_dag` engines (needs a TBB build) |
 | Exp. D — narrow levels | `narrow_levels.json` | one barrier per level vs merged narrow levels, on 50-node levels and the chain |
 | Exp. E — BFS/DFS/Kahn | `baseline.json` | traversal cost + same propagation over Kahn vs DFS orders |
-| Exp. F — node order (not in the plan) | `layout.json`, `layout_ordered.json` | CSR vs CSR renumbered in level order, full and incremental; `level_buckets` vs `early_stop`; control with unshuffled input |
+| Exp. F — node order (not in the plan) | `layout.json`, `layout_incremental.json`, `layout_ordered.json` | CSR vs CSR renumbered in level order, full and incremental; `level_buckets` vs `early_stop`; control with unshuffled input |
 
 ## Output (§9.1)
 

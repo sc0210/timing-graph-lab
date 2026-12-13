@@ -64,7 +64,8 @@ are listed under **Changed**, because they break comparability with earlier resu
   Traces accept `update level_buckets`.
 - `--barrier spin_merged,block_merged`: `LevelPool` runs consecutive narrow levels on one
   thread without a barrier between them. `spin` and `block` are unchanged.
-- `configs/layout.json`, `configs/layout_ordered.json`, `configs/narrow_levels.json`, and an
+- `configs/layout.json`, `configs/layout_incremental.json`, `configs/layout_ordered.json`,
+  `configs/narrow_levels.json`, and an
   "Experiment F" section in `analyze_results.py` when `csr_level` rows are present.
 
 ### Fixed
