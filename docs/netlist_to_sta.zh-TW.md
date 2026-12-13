@@ -146,7 +146,7 @@ arrival 和 required 各掃過每條邊一次，所以時間和「節點數加�
 | 正反器 | clk-to-Q、setup、hold 都是 0 | 由元件庫提供 |
 | 檢查 | 只有最晚抵達（類似 setup） | setup 用最晚值，hold 用最早值 |
 | 時脈 | 一個理想時脈，所有終點共用週期 | 多個時脈、時脈樹延遲、skew |
-| 例外 | 無 | false path、multicycle path |
+| 例外 | 無 | false path、multicycle path（見[學習筆記](learning_notes.zh-TW.md#c-sdc限制條件怎麼影響-timing-graph)） |
 | 製程與環境 | 一組數字 | 多個 corner 與 mode |
 
 本專案的計算核心已和 OpenSTA 在相同的簡化條件下逐節點比對過，見 [opensta.md](opensta.md)。

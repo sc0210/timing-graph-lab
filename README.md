@@ -18,7 +18,7 @@ min-plus propagation. Liberty, SDC, clocks, setup/hold and parasitics are out of
 diagrams and animations, how a netlist becomes a timing graph and how arrival, required and
 slack are computed on it. An interactive version, `docs/netlist_to_sta.zh-TW.html`, opens in any
 browser without a network connection. [Learning notes](docs/learning_notes.zh-TW.md) list what to study
-next in OpenSTA and Tatum, with a log of results.
+next in OpenSTA and Tatum and what common SDC commands do to the graph, with a log of results.
 
 **Contents:** [Highlights](#highlights) · [Pilot findings](#pilot-findings) ·
 [Quick start](#quick-start) · [Layout](#layout-23) · [Experiments](#experiments--configs) ·

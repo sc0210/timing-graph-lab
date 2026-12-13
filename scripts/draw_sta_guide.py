@@ -412,6 +412,38 @@ def fig_diversions():
     return graph("topk", "紅色是到 y:po 的最差路徑，藍色是三個可以岔出去的地方", None, worst, "bwd", alt=alt, notes=notes, dim=True)
 
 
+def fig_mcp():
+    """set_multicycle_path 2 -from {a q1}: one arrival per tag, M = exempted launch points, N = the rest."""
+    r, at = sta(EDGES), {}
+    for tag, starts in (("M", ("a", "q1")), ("N", ("b", "q2"))):
+        at[tag] = [0 if n in starts else None for n in NAMES]
+        for v in r["order"]:
+            got = [at[tag][u] + w for u, w in r["fanin"][v] if at[tag][u] is not None]
+            if got:
+                at[tag][v] = max(got)
+    values = {n: [(f"{tag} {at[tag][v]}", col) for tag, col in (("M", "fwd"), ("N", "bwd")) if at[tag][v] is not None]
+              for v, n in enumerate(NAMES)}
+    return graph("mcp", "每個節點分開存兩個抵達時間：M 來自 a 和 q1，N 來自其他起點", values, h=410, dim=True)
+
+
+def fig_mcp_edges():
+    """Setup and hold capture edges for a multiplier of 2, without and with -hold 1."""
+    x0, step, b = 190, 190, []
+    rows = [("沒有例外", 1, 0), ("-setup 2", 2, 1), ("-setup 2 加 -hold 1", 2, 0)]
+    for k in range(3):
+        x = x0 + step * k
+        b += [path(f"M{x} 40V330", "line", 1.4, dash="4 4"), text(x, 28, f"{k * PERIOD}", 15, weight=700)]
+    b.append(text(x0 - 22, 28, "時間", 13, "mute", "end"))
+    for i, (label, setup, hold) in enumerate(rows):
+        y = 75 + 95 * i
+        xs, xh = x0 + step * setup, x0 + step * hold
+        b += [text(x0 - 22, y + 18, label, 14, anchor="end", weight=700), rect(xh, y, xs - xh, 26, "fwds", "fwd", 3),
+              text((xs + xh) / 2, y + 18, "資料要在這段時間內抵達", 13, "fwd"),
+              text(xh, y + 46, f"hold {hold * PERIOD}", 14, "fwd", weight=700, halo=True),
+              text(xs, y + 46, f"setup {setup * PERIOD}", 14, "bwd", weight=700, halo=True)]
+    return svg("mcp_edges", 640, 340, "setup 放寬到第 2 個週期時，hold 預設跟著移到第 1 個週期；加上 -hold 1 才移回原處", b)
+
+
 def figures():
     r = sta(EDGES)
     val = lambda key, tag, col: {n: [(f"{tag} {r[key][v]}", col)] for v, n in enumerate(NAMES)}
@@ -437,6 +469,8 @@ def figures():
         "inc_spread": fig_incremental("inc_spread", "n2>y", 2, "把 n2 到 y 的延遲從 3 改成 2：變化往兩邊傳開"),
         "parallel": fig_parallel(),
         "topk": fig_diversions(),
+        "mcp": fig_mcp(),
+        "mcp_edges": fig_mcp_edges(),
     }
 
 

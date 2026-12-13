@@ -34,7 +34,9 @@
 | B8 | [延遲計算](#b8-延遲計算) | 查表、數值方法 | 高 | 📋 |
 | B9 | [時序模型抽取](#b9-時序模型抽取) | 階層化、濃縮大圖 | 高 | 📋 |
 
-建議順序：A4 → B1 → B2 → B3，之後再依興趣選 A5 或 B4。
+建議順序：A4 → B1 → B2 → B4 → B3。B4 是 SDC 例外的基礎，工作上最常遇到，所以排在 B3 前面。
+
+常用 SDC 指令的整理、範例和練習在 [C 節](#c-sdc限制條件怎麼影響-timing-graph)。
 
 ## 核心觀念：走訪順序 × 合併規則
 
@@ -161,8 +163,28 @@ STA 是有向無環圖上的動態規劃，可以拆成兩個獨立的部分：
 
 - **問題：** 不同時脈、不同例外條件的訊號抵達同一個節點時，不能直接取最大，否則會比錯期限。
 - **做法：** 每個節點保存多組 arrival，每組有一個標籤；標籤相同才合併。許多節點的標籤組合相同，所以組合只存一份，大家共用。
-- **出處：** OpenSTA `search/Tag.cc`、`search/TagGroup.cc`。
-- **可以先做的小版本：** 用兩個時脈，每個節點固定兩組值，比較「固定陣列」和「動態清單」。
+- **出處：** OpenSTA `search/Tag.cc`、`search/TagGroup.cc`；例外狀態在 `Search::mutateTag()` 更新。
+
+**例子：multicycle path。** 週期 5，從 `a` 和 `q1` 出發的路徑可以用兩個週期，期限變成 10。到 `y:po` 的路徑有：
+
+| 起點 | 延遲 | 期限 | slack |
+|---|---|---|---|
+| `a`、`q1` | 6 | 10 | 4 |
+| `b` | 4 | 5 | **1（最差）** |
+| `q2` | 3 | 5 | 2 |
+
+只存一個最大值 6 的話，終點用哪個期限都不對：用 5 會得到 −1，誤報違規；用 10 會得到 4，太樂觀。
+分成兩組就對了。M 是 `a`、`q1` 出發的，N 是其他的，終點各自用自己的期限，再取最差：min(10 − 6, 5 − 4) = 1。
+
+![每個節點分開存兩個抵達時間](figures/netlist_to_sta/mcp.svg)
+
+**分三步做：**
+
+1. **`-to`：** 只改終點的期限。引擎的 `TimingConstraints::required_override` 已經支援，差命令列介面。
+2. **`-from`：** 每個節點固定存兩組值。用小圖列舉所有路徑來驗證。
+3. **`-through` 和 `set_false_path`：** 標籤要記住「已經走到第幾個條件」。
+
+- **要回答：** 每個節點的值變多後，計算會慢多少？平行化的效果會怎麼變？固定陣列和動態清單差多少？
 
 ### B5 常數傳播
 
@@ -198,6 +220,105 @@ STA 是有向無環圖上的動態規劃，可以拆成兩個獨立的部分：
 - **做法：** 把一個區塊濃縮成「輸入到輸出」和「輸入到暫存器」的延遲，上層只看這個模型。
 - **出處：** OpenSTA `search/MakeTimingModel.cc`。
 - **怎麼驗證：** 用濃縮模型算出的上層結果，要和展開整個區塊的結果相同。
+
+---
+
+## C. SDC：限制條件怎麼影響 timing graph
+
+SDC 不改變電路的延遲，它決定**從什麼時候開始算、什麼時候要到、哪些路徑不算**。
+本專案沒有 SDC 解析器，這一節用範例電路說明常用指令的意義。
+
+### C1 常用指令對照
+
+| 指令 | 白話 | 在圖上的作用 |
+|---|---|---|
+| `create_clock -period 5` | 時脈週期是 5 | 終點的期限 = 5 |
+| `set_input_delay 2 -clock clk` | 訊號到輸入腳時，外面已經用掉 2 | 起點的 arrival = 2 |
+| `set_output_delay 1 -clock clk` | 訊號離開輸出腳後，外面還要用 1 | 終點的期限 = 5 − 1 |
+| `set_clock_uncertainty 0.5` | 預留 0.5 給時脈抖動等誤差 | 終點的期限 = 5 − 0.5 |
+| `set_multicycle_path 2 -setup` | 這些路徑可以用兩個週期 | 符合的路徑期限多一個週期 |
+| `set_false_path` | 這些路徑不用檢查 | 符合的路徑不往下傳 |
+| `set_max_delay 3` | 這些路徑最多只能用 3 | 符合的路徑改用指定的期限 |
+| `set_clock_groups -asynchronous` | 這些時脈彼此無關 | 跨時脈的路徑都不檢查 |
+| `set_disable_timing` | 這個元件的某段不算 | 刪掉一條邊 |
+| `set_case_analysis 0` | 這個訊號固定是 0 | 傳播常數，關掉被擋住的邊（見 [B5](#b5-常數傳播)） |
+
+前四個只改起點或終點的數字，一次普通的走訪就能處理。後面的「例外」看的是**整條路徑**，`-from` 和 `-through` 通常需要標籤。
+
+### C2 同一個電路，加上不同的 SDC
+
+原本週期 5，最差 slack（WNS）是 −1，違規總和（TNS）是 −2，兩個違規終點是 `y:po` 和 `q2:d`。每一列都是只加那一條的結果：
+
+| 加上的 SDC | WNS | TNS | 為什麼 |
+|---|---|---|---|
+| （沒有） | −1 | −2 | 最慢的路徑是 6 |
+| `set_input_delay 3 -clock clk [get_ports b]` | −2 | −4 | 經過 `b` 的路徑變成 3 + 4 = 7 |
+| `set_output_delay 1 -clock clk [get_ports y]` | −2 | −3 | 只有 `y:po` 的期限變成 4 |
+| `set_clock_uncertainty 0.5 [get_clocks clk]` | −1.5 | −3 | 每個終點都少 0.5 |
+| `set_multicycle_path 2 -setup -from [get_ports a]` | −1 | −2 | **沒有改善**：從 `q1` 出發的路徑一樣慢 |
+| `set_multicycle_path 2 -setup -from [list [get_ports a] [get_cells q1]]` | 1 | 0 | 兩條最慢的路徑都放寬了 |
+| `set_multicycle_path 2 -setup -to [get_ports y]` | −1 | −1 | 同一個訊號還會進正反器 `q2` |
+| `set_false_path -through [get_nets n1]` | 1 | 0 | 數字變好，但這些路徑也**完全沒人檢查**了 |
+
+數字來自列舉範例電路的所有路徑，尚未用 OpenSTA 跑過。假設其他輸入和輸出的 delay 都是 0，正反器的 setup 時間是 0，時脈腳叫 `clk`。
+
+### C3 multicycle 的 setup 和 hold
+
+`-setup 2` 把 setup 檢查移到第 2 個週期，**hold 檢查也會跟著往後移一個週期**，變成要求資料至少等到時間 5 才能改變。
+通常這不是你要的，所以會再加一行，把 hold 移回原處：
+
+```tcl
+set_multicycle_path 2 -setup -from [get_cells q1]
+set_multicycle_path 1 -hold  -from [get_cells q1]
+```
+
+![multicycle 對 setup 和 hold 的影響](figures/netlist_to_sta/mcp_edges.svg)
+
+- **記法：** setup 放寬到 N 個週期，hold 就寫 N − 1。
+- **不寫 `-setup` 或 `-hold`：** OpenSTA 當作 setup = N、hold = 0，所以 hold 一樣會移動。
+- **兩端時脈週期不同時：** `-end` 以接收端的週期計算，`-start` 以發射端計算。`-setup` 預設是 `-end`，`-hold` 預設是 `-start`。
+- **前提：** 電路本身要保證資料真的每 N 個週期才取一次，例如有 enable 控制。SDC 只是告訴工具，不會讓電路變成這樣。
+
+出處：OpenSTA `sdc/Sdc.tcl` 的 `set_multicycle_path`、`PathEndClkConstrainedMcp::checkMcpAdjustment()`。
+
+### C4 同一條路徑符合多個例外時
+
+OpenSTA 先比種類，再比寫法有多明確（`sdc/ExceptionPath.cc`）：
+
+1. **種類：** `set_false_path` > `set_max_delay` / `set_min_delay` > `set_multicycle_path`。
+2. **同種類：** `-from` 腳位 > `-to` 腳位 > `-through` > `-from` 時脈 > `-to` 時脈。
+
+所以一條寫得太寬的 `set_false_path`，會蓋掉後面仔細寫的 multicycle。其他工具的規則可能不同，要查手冊。
+
+### C5 檢查 SDC 有沒有寫對
+
+以下是 OpenSTA 的指令：
+
+| 想確認什麼 | 指令 |
+|---|---|
+| 有沒有漏設時脈、input / output delay | `check_setup -verbose` |
+| 例外有沒有套用到想要的路徑 | `report_checks -from ... -to ... -format full_clock_expanded` |
+| hold 有沒有被 multicycle 影響 | `report_checks -path_delay min -from ...` |
+| 有沒有路徑完全沒被檢查 | `report_checks -unconstrained` |
+
+看報告時先看**接收端的時脈邊緣是第幾個週期**，multicycle 有沒有生效一眼就知道。
+
+### C6 練習
+
+都從「週期 5、沒有其他限制」開始，先自己算再看答案。
+
+1. 加上 `set_input_delay 2 -clock clk [get_ports b]`，WNS 會變嗎？
+2. 用 `set_multicycle_path 2 -setup -to ...` 消除所有違規，`-to` 要寫哪些？
+3. 只寫 `set_multicycle_path 2 -setup -from [get_ports b]`，不寫 `-hold`。`b` 到輸出 `n2` 的 hold slack 是多少？
+
+<details>
+<summary>答案</summary>
+
+1. 不會。經過 `b` 的路徑變成 2 + 4 = 6，和原本最慢的一樣，WNS 仍是 −1。
+2. `[list [get_ports y] [get_cells q2]]`。`y` 同時接到輸出和正反器 `q2`，兩個終點都要寫。之後 WNS 是 1。
+3. −4。hold 檢查移到時間 5，但這條路徑只要 1 就到了，1 − 5 = −4。加上 `-hold 1` 後是 1 − 0 = 1。
+
+</details>
 
 ---
 
