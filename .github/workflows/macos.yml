@@ -21,15 +21,13 @@ env:
 
 jobs:
   quick-start:
-    name: ${{ matrix.os }} / ${{ matrix.tbb == 'OFF' && 'no TBB' || (matrix.os == 'macos-15' && 'oneTBB (Homebrew)' || 'oneTBB (submodule)') }}
-    runs-on: ${{ matrix.os }}
+    name: macos-15 / ${{ matrix.tbb == 'none' && 'no TBB' || format('oneTBB ({0})', matrix.tbb) }}
+    runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-15, tbb: "ON" }   # oneTBB from Homebrew
-          - { os: macos-14, tbb: "ON" }   # oneTBB from the submodule, initialized by check_env.sh --yes
-          - { os: macos-15, tbb: "OFF" }
+        # Where oneTBB comes from; the submodule is initialized by check_env.sh --yes.
+        tbb: [Homebrew, submodule, none]
     steps:
       - uses: actions/checkout@v7
       # A python whose pip may install user packages (Homebrew's python is externally managed).
@@ -39,22 +37,22 @@ jobs:
       - name: Toolchain check (as found on the runner)
         run: scripts/check_env.sh --check
       - name: Install oneTBB from Homebrew
-        if: matrix.tbb == 'ON' && matrix.os == 'macos-15'
+        if: matrix.tbb == 'Homebrew'
         run: brew install tbb
       - name: Install missing tools with the check script
-        if: matrix.tbb == 'ON'
+        if: matrix.tbb != 'none'
         run: scripts/check_env.sh --yes
       - name: Toolchain check (after install)
-        if: matrix.tbb == 'ON'
+        if: matrix.tbb != 'none'
         run: scripts/check_env.sh --check
       - name: Build
-        run: cmake -S . -B build -DTGL_TBB=${{ matrix.tbb }} && cmake --build build -j
+        run: cmake -S . -B build -DTGL_TBB=${{ matrix.tbb == 'none' && 'OFF' || 'ON' }} && cmake --build build -j
       - name: Test
         run: ctest --test-dir build --output-on-failure
       - name: Smoke suite
         run: python3 scripts/run_suite.py configs/smoke.json
       - name: TBB engines
-        if: matrix.tbb == 'ON'
+        if: matrix.tbb != 'none'
         run: >-
           ./build/timing_graph_bench --topology layered --nodes 20000 --layers 50 --algorithm parallel
           --representation csr --barrier spin,block,tbb,tbb_dag --threads 1,2,4 --repetitions 2 --warmup 1
@@ -62,7 +60,7 @@ jobs:
       - name: Analyze and plot
         run: |
           python3 scripts/analyze_results.py results/smoke_*.csv --out results/smoke_report.md
-          if [ "${{ matrix.tbb }}" = ON ]; then python3 scripts/plot_results.py results/smoke_*.csv --out-dir results/smoke_figures; fi
+          if [ "${{ matrix.tbb }}" != none ]; then python3 scripts/plot_results.py results/smoke_*.csv --out-dir results/smoke_figures; fi
       - name: Shell environment (zsh and bash)
         run: |
           zsh -c 'source ./env.sh && tgl_check --quiet && tgl_info && command -v timing_graph_bench && tgl_unload'
@@ -70,7 +68,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: macos-results-${{ matrix.os }}-tbb-${{ matrix.tbb }}
+          name: macos-results-tbb-${{ matrix.tbb }}
           path: |
             results/smoke_*
             results/smoke_figures/
