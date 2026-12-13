@@ -1,0 +1,80 @@
+{
+  "config": {
+    "name": "narrow_levels",
+    "description": "Experiment D on graphs whose levels are too narrow to split: 50 nodes per level (layered, reconvergent) and one (chain, spin only: a blocking barrier per level costs seconds). Compares one barrier per level with merged narrow levels.",
+    "repetitions": 10,
+    "warmup": 2,
+    "matrices": [
+      {
+        "topology": [
+          "layered",
+          "reconvergent"
+        ],
+        "nodes": [
+          100000
+        ],
+        "layers": [
+          2000
+        ],
+        "fanout": [
+          4
+        ],
+        "seed": [
+          20261017,
+          20261018,
+          20261019
+        ],
+        "representation": "csr",
+        "algorithm": "timing,parallel",
+        "threads": "1,2,4,6",
+        "barrier": "spin,block,spin_merged,block_merged"
+      },
+      {
+        "topology": [
+          "chain"
+        ],
+        "nodes": [
+          100000
+        ],
+        "seed": [
+          20261017,
+          20261018,
+          20261019
+        ],
+        "representation": "csr",
+        "algorithm": "timing,parallel",
+        "threads": "1,2,4,6",
+        "barrier": "spin,spin_merged"
+      }
+    ]
+  },
+  "config_path": "configs/narrow_levels.json",
+  "config_sha256": "d79843c54ef4a486f673b541c978a327da42993994bdeb451a0f82bca28791d5",
+  "started": "20261213-195357",
+  "commit": "d71d8ebbe852",
+  "dirty": false,
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "compiler_version": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "cxx_flags": " -O3 -DNDEBUG",
+  "cpu": "Intel(R) Core(TM) i5-10500T CPU @ 2.30GHz",
+  "logical_cpus": 12,
+  "mem_total_bytes": 33370472448,
+  "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "kernel": "7.0.0-44-generic",
+  "cpu_governor": "powersave",
+  "loadavg_at_start": "3.52 2.63 2.71",
+  "env": {},
+  "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
+  "tbb_engines": "ON",
+  "tbb_source": "bundled",
+  "perf": false,
+  "gates": {
+    "A_B_release_tests": true,
+    "C_asan_ubsan": true,
+    "C_tsan": true
+  },
+  "finished": "20261213-195422",
+  "loadavg_at_end": "3.47 2.68 2.73",
+  "failed_points": []
+}
