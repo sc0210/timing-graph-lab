@@ -1,5 +1,8 @@
 # Results
 
+Other machines: [Intel Core i5-10500T](i5-10500T/README.md) (6 cores, up to 12 threads).
+The rest of this page describes the cloud-VM pilot.
+
 Pilot run on 2026-10-17. Every suite passed Gates A–C (Release, ASan+UBSan and TSan
 `ctest`) before measuring. Every measured row was re-verified against the reference engine.
 

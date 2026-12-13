@@ -1,0 +1,32 @@
+{
+  "name": "parallel_smt",
+  "description": "Experiment D, SMT: 6 (physical cores) vs 12 (logical CPUs) threads on a 6-core/12-thread machine. No spin barrier (it assumes threads <= physical cores) and no chain.",
+  "repetitions": 10,
+  "warmup": 2,
+  "matrix": {
+    "topology": [
+      "layered",
+      "reconvergent",
+      "random"
+    ],
+    "nodes": [
+      100000,
+      1000000
+    ],
+    "layers": [
+      100
+    ],
+    "fanout": [
+      4
+    ],
+    "seed": [
+      20261017,
+      20261018,
+      20261019
+    ],
+    "representation": "csr",
+    "algorithm": "timing,parallel",
+    "threads": "1,6,12",
+    "barrier": "block,tbb,tbb_dag"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "parallel_6core",
+  "description": "Experiment D on a 6-core/12-thread machine: parallel_tbb.json with threads 1/2/4/6 (6 = physical cores, the spin barrier's limit).",
+  "repetitions": 10,
+  "warmup": 2,
+  "matrices": [
+    {
+      "topology": [
+        "layered",
+        "reconvergent",
+        "random"
+      ],
+      "nodes": [
+        100000,
+        1000000
+      ],
+      "layers": [
+        100
+      ],
+      "fanout": [
+        4
+      ],
+      "seed": [
+        20261017,
+        20261018,
+        20261019
+      ],
+      "representation": "csr",
+      "algorithm": "timing,parallel",
+      "threads": "1,2,4,6",
+      "barrier": "spin,block,tbb,tbb_dag"
+    },
+    {
+      "topology": [
+        "chain"
+      ],
+      "nodes": [
+        100000
+      ],
+      "seed": [
+        20261017
+      ],
+      "representation": "csr",
+      "algorithm": "timing,parallel",
+      "threads": "1,2,4,6",
+      "barrier": "spin,block,tbb,tbb_dag"
+    }
+  ]
+}

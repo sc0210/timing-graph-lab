@@ -54,6 +54,9 @@ are listed under **Changed**, because they break comparability with earlier resu
   TBB, then the submodule. TSan builds use the submodule compiled with `-fsanitize=thread`,
   so the TBB engines are now race-checked in CI. `check_env.sh` reports the submodule and
   offers `git submodule update --init` for a missing TBB; `.meta.json` records `tbb_source`.
+- Results from an Intel Core i5-10500T in `results/i5-10500T/`, with
+  `configs/parallel_6core.json` (1/2/4/6 threads) and `configs/parallel_smt.json`
+  (6 vs 12 threads).
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read
@@ -72,6 +75,9 @@ are listed under **Changed**, because they break comparability with earlier resu
   `detect_leaks=1` on macOS, where Apple's ASan does not support LeakSanitizer.
 - `tests/unit` did not compile on macOS: POSIX `close(fd)` resolved to `tgl::close`
   because `<unistd.h>` was not included.
+- `plot_results.py` drew the ideal-speedup line of figure 2 from its two end points only. On
+  a linear-x, log-y plot that put it too low in between (1.6× instead of 2× at 2 of 4
+  threads). Measured values were not affected; the committed figure is redrawn.
 
 ## [1.0.0] - 2026-10-17
 
