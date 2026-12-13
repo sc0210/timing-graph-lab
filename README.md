@@ -192,6 +192,7 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | `env.sh` | Sourceable shell environment: PATH, variables, `tgl_*` helpers |
 | `.github/` | CI workflows: Linux (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite) and macOS (quick start with/without oneTBB, ASan/UBSan); issue and PR templates |
 | `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C) |
+| `docs/netlist_to_sta.zh-TW.md` | Illustrated guide (Traditional Chinese): from netlist to timing graph to slack; figures by `scripts/draw_sta_guide.py` |
 | `docs/experiment_protocol.md` | What exactly each phase times, statistics, environment recording |
 | `docs/validation_report.md` | Test levels, gate results, bugs found, verification evidence |
 | `docs/report.md` | Pilot experiment report in the §12.2 template, one section per experiment |

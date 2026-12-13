@@ -56,6 +56,9 @@ are listed under **Changed**, because they break comparability with earlier resu
   offers `git submodule update --init` for a missing TBB; `.meta.json` records `tbb_source`.
 - `.github/workflows/macos.yml`: README quick start on macOS 14 and 15 (with oneTBB installed
   by `check_env.sh --yes`, and without TBB), zsh/bash `env.sh`, and an ASan/UBSan job.
+- `docs/netlist_to_sta.zh-TW.md`: illustrated guide in Traditional Chinese, from a `.bench`
+  netlist to the timing graph, arrival, required and slack. `scripts/draw_sta_guide.py`
+  computes the example and draws its figures.
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read
