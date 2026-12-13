@@ -54,8 +54,6 @@ are listed under **Changed**, because they break comparability with earlier resu
   TBB, then the submodule. TSan builds use the submodule compiled with `-fsanitize=thread`,
   so the TBB engines are now race-checked in CI. `check_env.sh` reports the submodule and
   offers `git submodule update --init` for a missing TBB; `.meta.json` records `tbb_source`.
-- `.github/workflows/macos.yml`: README quick start on macOS 14 and 15 (with oneTBB installed
-  by `check_env.sh --yes`, and without TBB), zsh/bash `env.sh`, and an ASan/UBSan job.
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read
