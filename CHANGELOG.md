@@ -64,6 +64,8 @@ are listed under **Changed**, because they break comparability with earlier resu
   experiment log, and common SDC commands explained on the example circuit.
 - Setup and hold as waveforms: two figures in the learning notes and an animated section with
   live formulas in the interactive page.
+- The README is now one page. Its reference sections moved to `docs/usage.md` (runs, configs, CSV
+  columns, sanitizers, oneTBB, shell environment) and `docs/design.md` (code layout, design decisions).
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read

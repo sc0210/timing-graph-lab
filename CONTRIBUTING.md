@@ -82,7 +82,7 @@ TGL_BUILD_DIR=build-tsan source env.sh && tgl_build RelWithDebInfo && tgl_test
 2. CI must pass: GCC + Clang builds and tests, ASan/UBSan, TSan, fuzzing, format check, and the smoke suite.
 3. If the change affects performance, attach before/after `analyze_results.py` tables
    from the **same machine**, the config used, and the `.meta.json` environment.
-4. Update the docs (`README.md`, `docs/experiment_protocol.md`) when you change a CLI
+4. Update the docs (`docs/usage.md`, `docs/experiment_protocol.md`) when you change a CLI
    option, a CSV column or a timing boundary, and add a `CHANGELOG.md` entry.
 
 ## Contributing benchmark data

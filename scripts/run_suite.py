@@ -146,7 +146,7 @@ def main():
         for name, d in (("C_asan_ubsan", "build-asan"), ("C_tsan", "build-tsan")):
             gates[name] = run_gate(name, ROOT / d, env)
             if gates[name] is None and args.require_sanitizers:
-                sys.exit(f"gate {name}: {d} not built (see README: sanitizer builds)")
+                sys.exit(f"gate {name}: {d} not built (see docs/usage.md: sanitizer builds)")
         failed = [k for k, v in gates.items() if v is False]
         if gates["A_B_release_tests"] is None:
             failed.append("A_B_release_tests (no tests in build dir)")
