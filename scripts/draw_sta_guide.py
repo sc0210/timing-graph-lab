@@ -237,6 +237,85 @@ def fig_incremental(fig, edge, delay, label):
     return graph(fig, label, values, [i], "ink", mark, edges=edges, changed=(i, f"{EDGES[i][2]}→{delay}"), dim=True)
 
 
+# ---- animations ----
+
+def fig_animation(fig, forward):
+    """One node per step: a dot runs along each incoming edge with its candidate value, then the node
+    takes the max (arrival) or min (required). CSS only, so it also plays inside an <img>. The base
+    style of every element is its final state: viewers without animation see the finished graph."""
+    r = sta(EDGES)
+    key, tag, col = ("at", "AT", "fwd") if forward else ("rt", "RT", "bwd")
+    before = r["fanin"] if forward else r["fanout"]
+    order = r["order"] if forward else r["order"][::-1]
+    starts = [v for v in order if not before[v]]
+    steps = [starts] + [[v] for v in order if before[v]]
+    sec, hold = 2.2, 5.0
+    total = sec * len(steps) + hold
+    css, b = [], []
+    pc = lambda t: f"{max(0.0, min(100.0, 100 * t / total)):.2f}%"
+
+    def anim(cls, frames, timing="linear"):
+        css.append(f"@keyframes {cls}{{{frames}}}.{cls}{{animation:{cls} {total:g}s {timing} infinite}}")
+
+    def wrap(cls, body, shown=True):
+        return f'<g class="{cls}" opacity="{int(shown)}">{body}</g>'
+
+    def ends(u, v):
+        """Start and end of the drawn line u -> v, clear of both shapes."""
+        (x1, y1), (x2, y2) = POS[NAMES[u]], POS[NAMES[v]]
+        length = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
+        dx, dy = (x2 - x1) / length, (y2 - y1) / length
+        end = 34 / dx if ":" in NAMES[v] else 25
+        return x1 + dx * 23, y1 + dy * 23, x2 - dx * end, y2 - dy * end
+
+    for u, v, _ in EDGES:
+        x1, y1, x2, y2 = ends(u, v)
+        b.append(path(f"M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}", "line", 1.6, f"{fig}-line"))
+    top, shapes = [], []
+    for k, nodes in enumerate(steps):
+        t0, t1, t2 = k * sec, k * sec + 0.75, (k + 1) * sec
+        show = f"on{k}"
+        anim(show, f"0%,{pc(t1)}{{opacity:0}}{pc(t1 + 0.15)},{pc(total - 0.3)}{{opacity:1}}100%{{opacity:0}}")
+        now = f"now{k}"
+        anim(now, f"0%,{pc(t0)}{{opacity:0}}{pc(t0 + 0.1)},{pc(t2 - 0.1)}{{opacity:1}}{pc(t2)},100%{{opacity:0}}")
+        for v in nodes:
+            x, y = POS[NAMES[v]]
+            ring = (rect(x - 37, y - 24, 74, 48, f"{col}s", col, 9) if ":" in NAMES[v] else
+                    f'<circle cx="{x}" cy="{y}" r="29" fill="{c(col + "s")}" stroke="{c(col)}" stroke-width="2"/>')
+            b.append(wrap(now, ring, False))
+            top.append(wrap(show, text(x, y + 46, f"{tag} {r[key][v]}", 15, col, weight=700, halo=True)))
+        v = nodes[0]
+        if k == 0:
+            say = (f"起點：{tag} = 0" if forward else f"終點：{tag} = 週期 {PERIOD}")
+        else:
+            op, sign = ("max", "+") if forward else ("min", "−")
+            terms = [f"{r[key][u]} {sign} {w}" for u, w in before[v]]
+            say = f"{tag}({NAMES[v]}) = " + (f"{op}( {' , '.join(terms)} )" if len(terms) > 1 else terms[0]) + f" = {r[key][v]}"
+            for j, (u, w) in enumerate(before[v]):
+                x1, y1, x2, y2 = ends(u, v) if forward else ends(v, u)
+                if not forward:  # the dot runs against the arrow
+                    x1, y1, x2, y2 = x2, y2, x1, y1
+                value = r[key][u] + w if forward else r[key][u] - w
+                d = f"M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}" if forward else f"M{x2:.1f} {y2:.1f}L{x1:.1f} {y1:.1f}"
+                if value == r[key][v]:
+                    b.append(wrap(show, path(d, col, 4, f"{fig}-{col}")))
+                dot_cls = f"d{k}x{j}"
+                anim(dot_cls, f"0%,{pc(t0)}{{opacity:0;transform:translate(0,0)}}{pc(t0 + 0.05)}{{opacity:1;transform:translate(0,0)}}"
+                              f"{pc(t1)}{{opacity:1;transform:translate({x2 - x1:.1f}px,{y2 - y1:.1f}px)}}"
+                              f"{pc(t1 + 0.2)},100%{{opacity:0;transform:translate({x2 - x1:.1f}px,{y2 - y1:.1f}px)}}")
+                top.append(wrap(dot_cls, f'<circle cx="{x1:.1f}" cy="{y1:.1f}" r="13" fill="{c(col)}"/>'
+                                + text(round(x1, 1), round(y1 + 5, 1), value, 13, "bg", weight=700), False))
+        top.append(wrap(now, text(425, 396, say, 18, col, weight=700), False))
+    for u, v, w in EDGES:
+        (x1, y1), (x2, y2) = POS[NAMES[u]], POS[NAMES[v]]
+        b.append(text(round(x1 + (x2 - x1) * 0.45, 1), round(y1 + (y2 - y1) * 0.45 + 5, 1), w, 15, weight=700, halo=True))
+    for v, name in enumerate(NAMES):
+        shapes.append(node(*POS[name], name, "sink" if not r["fanout"][v] else "source" if not r["fanin"][v] else "mid"))
+    css.append("@media(prefers-reduced-motion:reduce){g{animation:none!important}}")
+    label = "動畫：arrival time 由起點往終點逐一算出" if forward else "動畫：required time 由終點往起點逐一算出"
+    return svg(fig, 850, 412, label, [f"<style>{''.join(css)}</style>"] + b + shapes + top)
+
+
 # ---- flow, CSR and parallel schedule ----
 
 def fig_flow():
@@ -331,6 +410,8 @@ def figures():
                          [i for i, (u, v, w) in enumerate(EDGES) if r["at"][u] + w == r["at"][v]], "fwd", dim=True),
         "required": graph("required", "required time 由右往左算，紅色粗邊決定了每個節點的值", val("rt", "RT", "bwd"),
                           [i for i, (u, v, w) in enumerate(EDGES) if r["rt"][v] - w == r["rt"][u]], "bwd", dim=True),
+        "arrival_anim": fig_animation("arrival_anim", True),
+        "required_anim": fig_animation("required_anim", False),
         "slack": graph("slack", "每個節點的 slack，紅色是關鍵路徑", slack, critical, "bwd", dim=True),
         "inc_stop": fig_incremental("inc_stop", "b>n2", 2, "把 b 到 n2 的延遲從 1 改成 2：arrival 沒變，立刻停止"),
         "inc_spread": fig_incremental("inc_spread", "n2>y", 2, "把 n2 到 y 的延遲從 3 改成 2：變化往兩邊傳開"),

@@ -73,7 +73,9 @@ AT(起點) = a0
 AT(v)    = max( AT(u) + 延遲(u→v) )      對所有前級 u
 ```
 
-![arrival time](figures/netlist_to_sta/arrival.svg)
+![arrival time 計算動畫](figures/netlist_to_sta/arrival_anim.svg)
+
+圓點是各前級送來的候選值，節點取最大的；粗邊是決定結果的那條。（[靜態圖](figures/netlist_to_sta/arrival.svg)）
 
 以 `y` 為例：經 `n2` 是 3 + 3 = 6，經 `q2` 是 0 + 3 = 3，取大的 6。
 
@@ -86,7 +88,9 @@ RT(終點) = r0（這裡是週期 5）
 RT(v)    = min( RT(w) − 延遲(v→w) )      對所有後級 w
 ```
 
-![required time](figures/netlist_to_sta/required.svg)
+![required time 計算動畫](figures/netlist_to_sta/required_anim.svg)
+
+方向相反：圓點從後級往回走，節點取最小的。（[靜態圖](figures/netlist_to_sta/required.svg)）
 
 以 `n2` 為例：經 `y` 是 5 − 3 = 2，經 `n3` 是 5 − 1 = 4，經 `n2:po` 是 5 − 0 = 5，取小的 2。
 

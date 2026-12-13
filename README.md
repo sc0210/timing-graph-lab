@@ -14,6 +14,10 @@ performance. This repository implements the experiment plan *EDA Timing Graph 瀵
 Scope (phase 1, 搂1.1): a DAG with fixed non-negative edge delays and max-plus /
 min-plus propagation. Liberty, SDC, clocks, setup/hold and parasitics are out of scope.
 
+**New to STA?** [From netlist to slack](docs/netlist_to_sta.zh-TW.md) (Traditional Chinese) explains, with
+diagrams and animations, how a netlist becomes a timing graph and how arrival, required and
+slack are computed on it.
+
 **Contents:** [Highlights](#highlights) 路 [Pilot findings](#pilot-findings) 路
 [Quick start](#quick-start) 路 [Layout](#layout-23) 路 [Experiments](#experiments--configs) 路
 [Output](#output-91) 路 [Design decisions](#design-decisions-and-deviations-from-the-plan) 路
@@ -192,7 +196,7 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | `env.sh` | Sourceable shell environment: PATH, variables, `tgl_*` helpers |
 | `.github/` | CI workflows: Linux (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite) and macOS (quick start with/without oneTBB, ASan/UBSan); issue and PR templates |
 | `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C) |
-| `docs/netlist_to_sta.zh-TW.md` | Illustrated guide (Traditional Chinese): from netlist to timing graph to slack; figures by `scripts/draw_sta_guide.py` |
+| `docs/netlist_to_sta.zh-TW.md` | Illustrated, animated guide (Traditional Chinese): from netlist to timing graph to slack; figures by `scripts/draw_sta_guide.py` |
 | `docs/experiment_protocol.md` | What exactly each phase times, statistics, environment recording |
 | `docs/validation_report.md` | Test levels, gate results, bugs found, verification evidence |
 | `docs/report.md` | Pilot experiment report in the 搂12.2 template, one section per experiment |
