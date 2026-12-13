@@ -1,10 +1,9 @@
 # Timing Graph Lab — Mini STA Benchmark Lab
 
 [![CI](https://github.com/sc0210/timing-graph-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/sc0210/timing-graph-lab/actions/workflows/ci.yml)
-[![macOS](https://github.com/sc0210/timing-graph-lab/actions/workflows/macos.yml/badge.svg)](https://github.com/sc0210/timing-graph-lab/actions/workflows/macos.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-informational)
-![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-lightgrey)
+![Platform](https://img.shields.io/badge/platform-Linux-lightgrey)
 
 A reproducible lab for studying how graph layout, traversal order, incremental updates and
 threads affect the speed of static timing analysis (STA). Every measured result is checked

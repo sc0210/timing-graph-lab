@@ -32,7 +32,7 @@ Section numbers (§) refer to the experiment plan *EDA Timing Graph 實驗環境
 | `scripts/analyze_results.py` | Gate D filter, per-experiment tables (stdlib only) |
 | `scripts/plot_results.py` | The three §12.1 figures: runtime vs size, parallel speedup, incremental speedup (needs matplotlib) |
 | `env.sh` | Sourceable shell environment: PATH, variables, `tgl_*` helpers |
-| `.github/` | CI workflows: Linux (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite) and macOS (quick start with/without oneTBB, ASan/UBSan); issue and PR templates |
+| `.github/` | CI workflows (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite); issue and PR templates |
 | `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C) |
 | `docs/netlist_to_sta.zh-TW.md` | Illustrated, animated guide (Traditional Chinese): from netlist to timing graph to slack; figures by `scripts/draw_sta_guide.py` |
 | `docs/learning_notes.zh-TW.md` | Learning notes (Traditional Chinese): mechanisms worth studying in OpenSTA and Tatum, their status here, experiment log |

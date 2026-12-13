@@ -19,8 +19,8 @@ invest time.
 
 ## Development setup
 
-Requirements: Linux or macOS, CMake ≥ 3.20, a C++20 compiler (GCC 13, Clang 18 and
-AppleClang are tested in CI), Python ≥ 3.10 (standard library only; `matplotlib` optional
+Requirements: Linux (macOS is not tested in CI), CMake ≥ 3.20, a C++20 compiler (GCC 13 and
+Clang 18 are tested in CI), Python ≥ 3.10 (standard library only; `matplotlib` optional
 for plots). oneTBB is optional and comes as a submodule. `scripts/check_env.sh` checks all
 of this and offers to install what is missing.
 
