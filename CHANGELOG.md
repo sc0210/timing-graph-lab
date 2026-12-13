@@ -60,6 +60,8 @@ are listed under **Changed**, because they break comparability with earlier resu
   netlist to the timing graph, arrival, required and slack, with animated propagation,
   and a self-contained interactive page next to it (`.html`). `scripts/draw_sta_guide.py`
   computes the example, draws the figures and builds the page.
+- `docs/learning_notes.zh-TW.md`: mechanisms to study in OpenSTA and Tatum, with status and an
+  experiment log.
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read

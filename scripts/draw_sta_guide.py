@@ -175,7 +175,7 @@ def fig_rules():
 # ---- the timing graph, with whatever each figure needs on it ----
 
 def graph(fig, label, values=None, hot_edges=(), hot="bwd", mark=(), levels=False, edges=EDGES, changed=None, notes=(), h=400,
-          dim=False, rank=None):
+          dim=False, rank=None, alt=()):
     """values: node -> [(text, color)], drawn under the node; mark: node -> halo color."""
     b, r = [], sta(edges)
     if levels:
@@ -187,8 +187,8 @@ def graph(fig, label, values=None, hot_edges=(), hot="bwd", mark=(), levels=Fals
         length = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
         dx, dy = (x2 - x1) / length, (y2 - y1) / length
         end = 34 / dx if sink else 25
-        on = i in hot_edges
-        col = hot if on else ("line" if dim else "ink")
+        on = i in hot_edges or i in alt
+        col = "fwd" if i in alt else hot if on else ("line" if dim else "ink")
         b.append(path(f"M{x1+dx*23:.1f} {y1+dy*23:.1f}L{x2-dx*end:.1f} {y2-dy*end:.1f}", col, 4 if on else 1.6, f"{fig}-{col}"))
         mx, my = x1 + (x2 - x1) * 0.45, y1 + (y2 - y1) * 0.45 + 5
         b.append(text(round(mx, 1), round(my, 1), changed[1] if changed and changed[0] == i else w, 15,
@@ -396,6 +396,22 @@ def fig_parallel():
     return svg("parallel", x + 4, 194, "逐層平行：同一層分給兩個執行緒，層與層之間同步", b)
 
 
+def fig_diversions():
+    """The worst path to y:po, and where each alternative fanin arc would leave it."""
+    r = sta(EDGES)
+    worst = edge_ids(["a>n1", "n1>n2", "n2>y", "y>y:po"])
+    alt, notes = [], []
+    for i in worst:
+        v = EDGES[i][1]
+        for j, (u, w, d) in enumerate(EDGES):
+            if w == v and j != i:
+                alt.append(j)
+                loss = r["at"][v] - (r["at"][u] + d)
+                (x1, y1), (x2, y2) = POS[NAMES[u]], POS[NAMES[v]]
+                notes.append((round(x1 + (x2 - x1) * 0.45 - 20), round(y1 + (y2 - y1) * 0.45 + 27), f"少 {loss}", "fwd"))
+    return graph("topk", "紅色是到 y:po 的最差路徑，藍色是三個可以岔出去的地方", None, worst, "bwd", alt=alt, notes=notes, dim=True)
+
+
 def figures():
     r = sta(EDGES)
     val = lambda key, tag, col: {n: [(f"{tag} {r[key][v]}", col)] for v, n in enumerate(NAMES)}
@@ -420,6 +436,7 @@ def figures():
         "inc_stop": fig_incremental("inc_stop", "b>n2", 2, "把 b 到 n2 的延遲從 1 改成 2：arrival 沒變，立刻停止"),
         "inc_spread": fig_incremental("inc_spread", "n2>y", 2, "把 n2 到 y 的延遲從 3 改成 2：變化往兩邊傳開"),
         "parallel": fig_parallel(),
+        "topk": fig_diversions(),
     }
 
 

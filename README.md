@@ -17,7 +17,8 @@ min-plus propagation. Liberty, SDC, clocks, setup/hold and parasitics are out of
 **New to STA?** [From netlist to slack](docs/netlist_to_sta.zh-TW.md) (Traditional Chinese) explains, with
 diagrams and animations, how a netlist becomes a timing graph and how arrival, required and
 slack are computed on it. An interactive version, `docs/netlist_to_sta.zh-TW.html`, opens in any
-browser without a network connection.
+browser without a network connection. [Learning notes](docs/learning_notes.zh-TW.md) list what to study
+next in OpenSTA and Tatum, with a log of results.
 
 **Contents:** [Highlights](#highlights) · [Pilot findings](#pilot-findings) ·
 [Quick start](#quick-start) · [Layout](#layout-23) · [Experiments](#experiments--configs) ·
@@ -198,6 +199,7 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | `.github/` | CI workflows: Linux (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite) and macOS (quick start with/without oneTBB, ASan/UBSan); issue and PR templates |
 | `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C) |
 | `docs/netlist_to_sta.zh-TW.md` | Illustrated, animated guide (Traditional Chinese): from netlist to timing graph to slack; figures by `scripts/draw_sta_guide.py` |
+| `docs/learning_notes.zh-TW.md` | Learning notes (Traditional Chinese): mechanisms worth studying in OpenSTA and Tatum, their status here, experiment log |
 | `docs/experiment_protocol.md` | What exactly each phase times, statistics, environment recording |
 | `docs/validation_report.md` | Test levels, gate results, bugs found, verification evidence |
 | `docs/report.md` | Pilot experiment report in the §12.2 template, one section per experiment |

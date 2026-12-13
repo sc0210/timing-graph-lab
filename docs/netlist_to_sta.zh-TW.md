@@ -150,6 +150,7 @@ arrival 和 required 各掃過每條邊一次，所以時間和「節點數加�
 | 製程與環境 | 一組數字 | 多個 corner 與 mode |
 
 本專案的計算核心已和 OpenSTA 在相同的簡化條件下逐節點比對過，見 [opensta.md](opensta.md)。
+接下來可以研究的機制整理在[學習筆記](learning_notes.zh-TW.md)。
 
 ## 11. 自己重現
 
