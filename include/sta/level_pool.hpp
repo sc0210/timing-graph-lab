@@ -11,6 +11,9 @@
 // With merge_narrow, a run of consecutive levels too narrow to split (<= kGrain nodes) is
 // evaluated by the calling thread with a single barrier after the run instead of one per level.
 //
+// run_all() is the second entry point: every thread calls fn(id) once, for work whose size is
+// not known in advance (the buckets of a parallel incremental update).
+//
 // Barrier kinds (an experimental variable for plan Experiment D):
 //   Block - std::barrier; waiting threads may sleep in the kernel (futex): cheap on CPU,
 //           but a wake-up costs microseconds per level
@@ -90,12 +93,27 @@ class LevelPool {
     work(0);
   }
 
+  // Calls fn(id) once on every thread, id in [0, size()), and returns when all are done.
+  void run_all(const std::function<void(int)>& fn) {
+    if (n_ == 1) return fn(0);
+    task_ = &fn;
+    wait();  // publish the job
+    fn(0);
+    wait();           // all threads are done with fn
+    task_ = nullptr;  // workers read it only after the next publishing wait()
+  }
+
  private:
   void worker_loop(int id) {
     for (;;) {
       wait();
       if (stop_) return;
-      work(id);
+      if (task_) {
+        (*task_)(id);
+        wait();
+      } else {
+        work(id);
+      }
     }
   }
 
@@ -139,6 +157,7 @@ class LevelPool {
   const Levels* levels_ = nullptr;
   bool reverse_ = false;
   std::function<void(std::span<const NodeId>)> fn_;
+  const std::function<void(int)>* task_ = nullptr;  // set during run_all()
   bool stop_ = false;
 };
 

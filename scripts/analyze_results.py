@@ -131,6 +131,28 @@ def layout_section(S):
     return md
 
 
+def parallel_incremental_section(S):
+    full_alg = "level_parallel_spin_merged"
+    md = ["## Experiment G — parallel incremental update", "",
+          "parallel_buckets on a spin-barrier pool. vs serial = level_buckets / parallel_buckets; "
+          "vs best full = fastest full recompute (serial, or parallel at the same thread count) / parallel_buckets "
+          "(> 1: updating incrementally is faster than recomputing everything).", ""]
+    body = []
+    for (topo, n, f, rep, dist, ratio, t) in sorted({(k[0], k[1], k[2], k[3], k[8], k[7], k[6]) for k in S
+                                                     if k[5] == "parallel_buckets"}):
+        par = get(S, topo, n, f, rep, "incremental", "parallel_buckets", t, ratio, dist)
+        ser = get(S, topo, n, f, rep, "incremental", "level_buckets", 1, ratio, dist)
+        fulls = [x for x in (get(S, topo, n, f, rep, "full_recompute", "pull", 1, ratio, dist),
+                             get(S, topo, n, f, rep, "full_recompute", full_alg, t, ratio, dist)) if x]
+        if not (ser and fulls and par["median"] > 0):
+            continue
+        best = min(x["median"] for x in fulls)
+        body.append([topo, n, rep, dist, f"{ratio * 100:g}%", int(par["work"]), t, us(ser["median"]), us(par["median"]),
+                     us(best), f"{ser['median'] / par['median']:.2f}", f"{best / par['median']:.2f}"])
+    return md + [table(["topology", "nodes", "repr", "dist", "ratio", "evaluated", "threads", "level_buckets µs",
+                        "parallel_buckets µs", "best full µs", "vs serial", "vs best full"], body), ""]
+
+
 def report(rows, S):
     md = ["# Timing Graph Lab — results summary", ""]
     md += [f"- rows: {len(rows)}; commits: {', '.join(sorted({r['git_commit'] for r in rows}))}",
@@ -252,6 +274,8 @@ def report(rows, S):
 
     if any(k[3] == "csr_level" for k in S):
         md += layout_section(S)
+    if any(k[5] == "parallel_buckets" for k in S):
+        md += parallel_incremental_section(S)
 
     md += ["## Memory and noise", "",
            "peak_rss_bytes is process-wide (the whole run, incl. reference engine and both representations); "

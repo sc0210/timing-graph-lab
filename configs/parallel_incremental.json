@@ -1,0 +1,19 @@
+{
+  "name": "parallel_incremental",
+  "description": "Experiment G: parallel_buckets vs serial level_buckets and vs the parallel full recompute, on csr and csr_level.",
+  "repetitions": 10,
+  "warmup": 2,
+  "matrix": {
+    "topology": ["layered", "reconvergent", "random"],
+    "nodes": [100000, 1000000],
+    "layers": [100],
+    "fanout": [4],
+    "seed": [20261017, 20261018, 20261019],
+    "representation": "csr,csr_level",
+    "algorithm": "incremental",
+    "update_ratio": "0.0001,0.001,0.01",
+    "update_dist": "localized,distributed,critical",
+    "inc_mode": "level_buckets,parallel_buckets",
+    "threads": "2,4,6"
+  }
+}

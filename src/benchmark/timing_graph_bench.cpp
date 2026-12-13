@@ -115,7 +115,9 @@ void usage() {
                          oneTBB, no levels); tbb* need a TBB build      (spin,block)
   --update-ratio LIST    incremental update ratios                     (0,0.01,0.05,0.10)
   --update-dist LIST     localized,distributed,critical                (all three)
-  --inc-mode LIST        conservative,early_stop,level_buckets (conservative,early_stop)
+  --inc-mode LIST        conservative,early_stop,level_buckets,parallel_buckets
+                         (conservative,early_stop); parallel_buckets runs once per
+                         --threads value and adds a parallel full recompute
   --insert-ratio R       edges inserted in the structure phase, x|E|   (0.01)
   --source-arrival-spread X   a0 of each source uniform in [0, X]      (0)
   --period P             sink required time (default: max arrival)
@@ -143,6 +145,7 @@ IncMode parse_inc_mode(const std::string& m) {
   if (m == "conservative") return IncMode::Conservative;
   if (m == "early_stop") return IncMode::EarlyStop;
   if (m == "level_buckets") return IncMode::LevelBuckets;
+  if (m == "parallel_buckets") return IncMode::ParallelBuckets;
   throw std::invalid_argument("unknown inc mode " + m);
 }
 
@@ -745,6 +748,7 @@ void bench_incremental(const EdgeList& input, const TimingState& input_ref, cons
   if (el.num_edges() == 0) return;
   CsrGraph g(el);
   IncrementalTimer timer(g, c);
+  const Levels levels = levelize(g, timer.topo_order());
   for (const auto& dist : o.update_dists)
     for (double ratio : o.update_ratios) {
       const UpdateSet u = make_update_set(input, o, input_ref, dist, ratio);
@@ -758,56 +762,89 @@ void bench_incremental(const EdgeList& input, const TimingState& input_ref, cons
 
       for (std::size_t mi = 0; mi < o.inc_modes.size(); ++mi) {
         const IncMode mode = parse_inc_mode(o.inc_modes[mi]);
-        for (int it = 0; it < o.warmup + o.repetitions; ++it) {
-          rep.measured = it >= o.warmup;
-          const int r = it - o.warmup;
-          timer.reset(el);  // plan §9.3 item 4: same initial delays and timing state every repetition
-          Stopwatch sw;
-          for (auto [e, d] : u.changes) timer.set_edge_delay(e, d);
-          const IncrementalStats st = timer.update(mode);
-          const auto t_inc = sw.elapsed_ns();
-          const TimingState inc = timer.state();
-          CompareResult cmp = compare_timing(inc, mref, o.tol);
+        const bool parallel = mode == IncMode::ParallelBuckets;
+        for (int threads : parallel ? o.threads : std::vector<int>{1}) {
+          // Alive only while this thread count is measured: idle workers would disturb serial runs.
+          std::optional<LevelPool> pool;
+          if (parallel) pool.emplace(threads, BarrierKind::Spin, /*merge_narrow=*/true);
+          for (int it = 0; it < o.warmup + o.repetitions; ++it) {
+            rep.measured = it >= o.warmup;
+            const int r = it - o.warmup;
+            timer.reset(el);  // plan §9.3 item 4: same initial delays and timing state every repetition
+            Stopwatch sw;
+            for (auto [e, d] : u.changes) timer.set_edge_delay(e, d);
+            const IncrementalStats st = timer.update(mode, pool ? &*pool : nullptr);
+            const auto t_inc = sw.elapsed_ns();
+            const TimingState inc = timer.state();
+            CompareResult cmp = compare_timing(inc, mref, o.tol);
 
-          char notes[200];
-          std::snprintf(
-              notes, sizeof notes,
-              "affected_fwd=%llu;affected_bwd=%llu;at_changed=%llu;rt_changed=%llu;evals_fwd=%llu;evals_bwd=%llu",
-              (unsigned long long)region.fwd, (unsigned long long)region.bwd, (unsigned long long)st.at_changed,
-              (unsigned long long)st.rt_changed, (unsigned long long)st.forward_evals,
-              (unsigned long long)st.backward_evals);
-          rep.add({.repr = repr,
-                   .phase = "incremental",
-                   .algorithm = o.inc_modes[mi],
-                   .rep = r,
-                   .update_ratio = ratio,
-                   .update_dist = dist,
-                   .update_seed = u.seed,
-                   .updated_edges = u.changes.size(),
-                   .affected_nodes = region.either,
-                   .changed_nodes = st.changed_nodes,
-                   .time_ns = t_inc,
-                   .work = st.forward_evals + st.backward_evals,
-                   .cmp = cmp,
-                   .notes = notes});
-
-          if (mi == 0) {
-            // Full Recompute baseline on the same modified delays (cached topological order).
-            Stopwatch swf;
-            timer.full_recompute();
-            const auto t_full = swf.elapsed_ns();
+            char notes[200];
+            std::snprintf(
+                notes, sizeof notes,
+                "affected_fwd=%llu;affected_bwd=%llu;at_changed=%llu;rt_changed=%llu;evals_fwd=%llu;evals_bwd=%llu",
+                (unsigned long long)region.fwd, (unsigned long long)region.bwd, (unsigned long long)st.at_changed,
+                (unsigned long long)st.rt_changed, (unsigned long long)st.forward_evals,
+                (unsigned long long)st.backward_evals);
             rep.add({.repr = repr,
-                     .phase = "full_recompute",
-                     .algorithm = "pull",
+                     .phase = "incremental",
+                     .algorithm = o.inc_modes[mi],
+                     .threads = threads,
                      .rep = r,
                      .update_ratio = ratio,
                      .update_dist = dist,
                      .update_seed = u.seed,
                      .updated_edges = u.changes.size(),
-                     .affected_nodes = el.num_nodes,
-                     .time_ns = t_full,
-                     .work = 2 * el.num_edges(),
-                     .cmp = compare_timing(timer.state(), mref, o.tol)});
+                     .affected_nodes = region.either,
+                     .changed_nodes = st.changed_nodes,
+                     .time_ns = t_inc,
+                     .work = st.forward_evals + st.backward_evals,
+                     .cmp = cmp,
+                     .notes = notes});
+
+            if (parallel) {
+              // Parallel Full Recompute baseline: same pool, same modified delays, slack included.
+              TimingState p;
+              p.resize(el.num_nodes);
+              Stopwatch swp;
+              propagate_arrival_parallel(g, levels, c, p.at, *pool);
+              propagate_required_parallel(g, levels, c, p.rt, *pool);
+              pool->run_all([&](int id) {
+                const std::size_t n = el.num_nodes, b = n * id / threads, e = n * (id + 1) / threads;
+                for (std::size_t v = b; v < e; ++v) p.slack[v] = p.rt[v] - p.at[v];
+              });
+              const auto t_par = swp.elapsed_ns();
+              rep.add({.repr = repr,
+                       .phase = "full_recompute",
+                       .algorithm = "level_parallel_spin_merged",
+                       .threads = threads,
+                       .rep = r,
+                       .update_ratio = ratio,
+                       .update_dist = dist,
+                       .update_seed = u.seed,
+                       .updated_edges = u.changes.size(),
+                       .affected_nodes = el.num_nodes,
+                       .time_ns = t_par,
+                       .work = 2 * el.num_edges(),
+                       .cmp = compare_timing(p, mref, o.tol)});
+            }
+            if (mi == 0 && threads == (parallel ? o.threads.front() : 1)) {
+              // Full Recompute baseline on the same modified delays (cached topological order).
+              Stopwatch swf;
+              timer.full_recompute();
+              const auto t_full = swf.elapsed_ns();
+              rep.add({.repr = repr,
+                       .phase = "full_recompute",
+                       .algorithm = "pull",
+                       .rep = r,
+                       .update_ratio = ratio,
+                       .update_dist = dist,
+                       .update_seed = u.seed,
+                       .updated_edges = u.changes.size(),
+                       .affected_nodes = el.num_nodes,
+                       .time_ns = t_full,
+                       .work = 2 * el.num_edges(),
+                       .cmp = compare_timing(timer.state(), mref, o.tol)});
+            }
           }
         }
       }

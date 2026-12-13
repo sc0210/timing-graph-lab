@@ -59,6 +59,9 @@ are listed under **Changed**, because they break comparability with earlier resu
 - `--representation csr_level` (`include/graph/relabel.hpp`): CSR with nodes renumbered in
   level order, so propagation walks memory almost sequentially. Its preparation cost is the
   new `relabel` phase. Edge ids do not change.
+- `--inc-mode parallel_buckets` (`IncMode::ParallelBuckets`, `LevelPool::run_all`): level buckets split
+  between threads, with a parallel full recompute as baseline, `configs/parallel_incremental.json`
+  and an "Experiment G" table in `analyze_results.py`.
 - `--inc-mode level_buckets` (`IncMode::LevelBuckets`): early-stop incremental update with one
   bucket per level instead of a priority queue. Evaluates the same nodes as `early_stop`.
   Traces accept `update level_buckets`.

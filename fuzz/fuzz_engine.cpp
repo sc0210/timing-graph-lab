@@ -3,7 +3,7 @@
 //   1. checks every engine variant against the reference engine (tests/engine_check.hpp),
 //   2. replays the edits through the incremental timer, alternating modes, and checks the
 //      result against the reference after every update. A second timer runs the same edits
-//      in LevelBuckets mode.
+//      in LevelBuckets mode and a third in ParallelBuckets mode.
 // A mismatch aborts with a description, so libFuzzer saves the input as a crash.
 #include <cstdint>
 #include <cstdio>
@@ -69,6 +69,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   IncrementalTimer timer(g, c);
   CsrGraph bucket_graph(el);
   IncrementalTimer bucket_timer(bucket_graph, c);
+  CsrGraph parallel_graph(el);
+  IncrementalTimer parallel_timer(parallel_graph, c);
+  parallel_timer.set_parallel_grain(1);
   const std::uint32_t rounds = in.range(0, 12);
   for (std::uint32_t round = 0; round < rounds; ++round) {
     const std::uint32_t batch = in.range(1, 6);
@@ -78,14 +81,18 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
       el.edges[e].delay = d;
       timer.set_edge_delay(e, d);
       bucket_timer.set_edge_delay(e, d);
+      parallel_timer.set_edge_delay(e, d);
     }
     timer.update(in.flag() ? IncMode::Conservative : IncMode::EarlyStop);
     bucket_timer.update(IncMode::LevelBuckets);
+    parallel_timer.update(IncMode::ParallelBuckets, &pools.spin);
     const TimingState ref = *oracle::reference_engine(el, c);
-    for (const IncrementalTimer* t : {&timer, &bucket_timer}) {
+    for (const IncrementalTimer* t : {&timer, &bucket_timer, &parallel_timer}) {
       const CompareResult r = compare_timing(t->state(), ref);
       if (!r.pass)
-        report(t == &timer ? "incremental" : "incremental/level_buckets",
+        report(t == &timer          ? "incremental"
+               : t == &bucket_timer ? "incremental/level_buckets"
+                                    : "incremental/parallel_buckets",
                std::to_string(r.mismatches) + " mismatching value(s)");
     }
   }

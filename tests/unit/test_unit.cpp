@@ -148,14 +148,16 @@ TEST(T09_single_edge_update_matches_full_recompute) {
 }
 
 TEST(T10_increase_and_decrease_both_match) {
-  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets}) {
+  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets, IncMode::ParallelBuckets}) {
     EdgeList el = plan_example();
     CsrGraph g(el);
     const TimingConstraints c{.default_required = 10};
     IncrementalTimer t(g, c);
+    LevelPool pool(2);
+    t.set_parallel_grain(1);
     for (Delay d : {12.0, 0.5, 7.0, 0.0, 3.0}) {  // B->D up, down, back, zero
       t.set_edge_delay(2, d);
-      t.update(mode);
+      t.update(mode, &pool);
       el.edges[2].delay = d;
       CHECK(matches(t.state(), *oracle::reference_engine(el, c)));
     }
@@ -177,20 +179,64 @@ TEST(T10b_early_stop_halts_when_value_unchanged) {
 
 TEST(T11_overlapping_multi_edge_updates) {
   // Updates on the same path, the same edge twice, and edges sharing a reconvergence point.
-  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets}) {
+  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets, IncMode::ParallelBuckets}) {
     EdgeList el = plan_example();
     CsrGraph g(el);
     const TimingConstraints c{.default_required = 10};
     IncrementalTimer t(g, c);
+    LevelPool pool(2);
+    t.set_parallel_grain(1);
     const std::pair<EdgeId, Delay> batch[] = {{0, 6}, {1, 1}, {0, 4}, {3, 0}, {2, 2}};
     for (auto [e, d] : batch) {
       t.set_edge_delay(e, d);
       el.edges[e].delay = d;
     }
-    const auto st = t.update(mode);
+    const auto st = t.update(mode, &pool);
     CHECK(matches(t.state(), *oracle::reference_engine(el, c)));
     CHECK_EQ(st.updated_edges, 5u);
   }
+}
+
+TEST(T11b_parallel_buckets_need_a_pool_and_use_every_thread) {
+  // Star 0 -> 1..64 -> 65: one bucket of 64 nodes, so 4 threads get 16 nodes each.
+  EdgeList el{66, {}};
+  for (NodeId v = 1; v <= 64; ++v) el.edges.push_back({0, v, 1}), el.edges.push_back({v, 65, 1});
+  CsrGraph g(el);
+  IncrementalTimer t(g, {.default_required = 10});
+  bool thrown = false;
+  try {
+    t.update(IncMode::ParallelBuckets);
+  } catch (const std::invalid_argument&) {
+    thrown = true;
+  }
+  CHECK(thrown);
+  LevelPool pool(4);
+  t.set_parallel_grain(1);
+  for (EdgeId e = 0; e < el.num_edges(); e += 2) t.set_edge_delay(e, 5);  // every 0 -> v
+  const auto st = t.update(IncMode::ParallelBuckets, &pool);
+  CHECK_EQ(st.updated_edges, 64u);
+  CHECK_EQ(st.forward_evals, 65u);  // 1..64 and, once, 65
+  CHECK_EQ(st.at_changed, 65u);
+  CHECK_EQ(st.backward_evals, 1u);  // node 0
+  CHECK_EQ(st.changed_nodes, 66u);
+  CHECK_EQ(t.state().at[65], 6.0);
+  CHECK(bit_equal(t.state(), full_sta(g, {.default_required = 10})));
+}
+
+TEST(T12a_run_all_runs_once_per_thread_and_mixes_with_run) {
+  for (BarrierKind kind : {BarrierKind::Spin, BarrierKind::Block})
+    for (int threads : {1, 2, 5}) {
+      LevelPool pool(threads, kind);
+      const Levels levels{{0, 1, 2}, {0, 1}};
+      std::vector<int> calls(static_cast<std::size_t>(threads), 0);
+      int level_nodes = 0;
+      for (int round = 0; round < 50; ++round) {
+        pool.run_all([&](int id) { ++calls[static_cast<std::size_t>(id)]; });
+        pool.run(levels, false, [&](std::span<const NodeId> s) { level_nodes += static_cast<int>(s.size()); });
+      }
+      for (int n : calls) CHECK_EQ(n, 50);
+      CHECK_EQ(level_nodes, 100);
+    }
 }
 
 TEST(T12_parallel_matches_single_thread) {

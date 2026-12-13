@@ -44,7 +44,7 @@ freshly allocated structures.
 | `arrival`, `required` / `dag_parallel_tbb` | resetting the atomic counters + one dependency-driven pass, arena already running | comparison |
 | `edge_insert` / `append` (list) | inserting ⌈1 % · \|E\|⌉ forward edges with `add_edge` | — |
 | `edge_insert` / `rebuild` (CSR) | rebuilding the CSR from the extended edge list | copying the edge list |
-| `incremental` / `conservative`, `early_stop`, `level_buckets` | applying all edge-delay changes + one `update()` | reset, comparison, affected-region preview |
+| `incremental` / `conservative`, `early_stop`, `level_buckets`, `parallel_buckets` | applying all edge-delay changes + one `update()` | reset, comparison, affected-region preview |
 | `full_recompute` / `pull` | arrival + required + slack on the modified delays, cached topological order | comparison |
 
 Derived quantities:
@@ -61,6 +61,10 @@ Derived quantities:
   function of the graph seed, distribution and ratio) is used for every mode and
   repetition. New delays are drawn uniformly from the generator's delay range, so
   updates both increase and decrease delays.
+- `parallel_buckets` evaluates the same nodes as `level_buckets`, one row set per `--threads` value. Its
+  thread pool (spin barrier) exists before the clock starts. Each repetition also times a
+  `full_recompute` / `level_parallel_spin_merged` row on the same pool: arrival, required and slack
+  with the cached levels, so pool start and levelization are in neither number.
 - `level_buckets` evaluates exactly the same nodes as `early_stop`; only the queue differs
   (one bucket per level instead of a priority queue). Its level table is built in the
   `IncrementalTimer` constructor, which is not timed, like the topological order.

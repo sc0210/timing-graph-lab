@@ -128,13 +128,15 @@ TEST(all_engines_match_reference) {
 
 TEST(incremental_matches_reference_after_random_edits) {
   // Arrival, Required and Slack checked separately (plan §6.5), both modes, single and batched updates.
-  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets})
+  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets, IncMode::ParallelBuckets})
     for (const char* kind : kKinds)
       for (std::uint64_t seed = 1; seed <= 4; ++seed) {
         EdgeList el = generate({.kind = kind, .nodes = 2000, .seed = seed, .fanout = 2.2, .layers = 40});
         const TimingConstraints c{.default_required = 1500};
         CsrGraph g(el);
         IncrementalTimer t(g, c);
+        LevelPool pool(3);
+        t.set_parallel_grain(4);
         Rng rng(seed + 99);
         for (int round = 0; round < 30; ++round) {
           const int batch = round % 3 == 0 ? 8 : 1;
@@ -144,7 +146,7 @@ TEST(incremental_matches_reference_after_random_edits) {
             el.edges[e].delay = d;
             t.set_edge_delay(e, d);
           }
-          t.update(mode);
+          t.update(mode, &pool);
           if (round % 5 == 4) {
             const TimingState ref = *oracle::reference_engine(el, c);
             CHECK(compare_values(t.state().at, ref.at).pass);
@@ -159,11 +161,14 @@ TEST(incremental_matches_reference_after_random_edits) {
       }
 }
 
-TEST(level_buckets_evaluate_the_same_nodes_as_early_stop) {
+TEST(bucket_modes_evaluate_the_same_nodes_as_early_stop) {
   for (const char* kind : kKinds) {
     const EdgeList el = generate({.kind = kind, .nodes = 5000, .seed = 6, .fanout = 2.5, .layers = 60});
-    CsrGraph g1(el), g2(el);
-    IncrementalTimer a(g1, {.default_required = 3000}), b(g2, {.default_required = 3000});
+    CsrGraph g1(el), g2(el), g3(el);
+    IncrementalTimer a(g1, {.default_required = 3000}), b(g2, {.default_required = 3000}),
+        p(g3, {.default_required = 3000});
+    LevelPool pool(4);
+    p.set_parallel_grain(8);
     Rng rng(17);
     for (int round = 0; round < 40; ++round) {
       for (int k = 0; k < 1 + round % 9; ++k) {
@@ -171,12 +176,20 @@ TEST(level_buckets_evaluate_the_same_nodes_as_early_stop) {
         const Delay d = 100 * rng.unit();
         a.set_edge_delay(e, d);
         b.set_edge_delay(e, d);
+        p.set_edge_delay(e, d);
       }
-      const auto sa = a.update(IncMode::EarlyStop), sb = b.update(IncMode::LevelBuckets);
-      CHECK_EQ(sa.forward_evals, sb.forward_evals);
-      CHECK_EQ(sa.backward_evals, sb.backward_evals);
-      CHECK_EQ(sa.changed_nodes, sb.changed_nodes);
+      const auto sa = a.update(IncMode::EarlyStop), sb = b.update(IncMode::LevelBuckets),
+                 sp = p.update(IncMode::ParallelBuckets, &pool);
+      for (const IncrementalStats& s : {sb, sp}) {
+        CHECK_EQ(sa.updated_edges, s.updated_edges);
+        CHECK_EQ(sa.forward_evals, s.forward_evals);
+        CHECK_EQ(sa.backward_evals, s.backward_evals);
+        CHECK_EQ(sa.at_changed, s.at_changed);
+        CHECK_EQ(sa.rt_changed, s.rt_changed);
+        CHECK_EQ(sa.changed_nodes, s.changed_nodes);
+      }
       CHECK(bit_equal(a.state(), b.state()));
+      CHECK(bit_equal(a.state(), p.state()));
     }
   }
 }
