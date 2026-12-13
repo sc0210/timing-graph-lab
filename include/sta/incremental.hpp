@@ -11,8 +11,12 @@
 //                  rank, and recompute every node in it from all of its inputs.
 //   EarlyStop    - event-driven: a priority queue keyed by topological rank;
 //                  a node's dependents are scheduled only if its value changed.
+//   LevelBuckets - EarlyStop with one bucket per level instead of the priority queue, so
+//                  scheduling a node is O(1). Dependents are always at a later level, so
+//                  visiting buckets level by level is a valid order. Evaluates exactly the
+//                  same nodes as EarlyStop: the two differ only in queue cost.
 //
-// Both recompute a node from ALL of its fanin (fanout for RT), never just the
+// All recompute a node from ALL of its fanin (fanout for RT), never just the
 // modified edge, because another path may still determine the max/min.
 #include <cstdint>
 #include <queue>
@@ -23,7 +27,7 @@
 
 namespace tgl {
 
-enum class IncMode { Conservative, EarlyStop };
+enum class IncMode { Conservative, EarlyStop, LevelBuckets };
 
 struct IncrementalStats {
   std::uint64_t updated_edges = 0;   // set_edge_delay calls that changed a delay
@@ -61,6 +65,7 @@ class IncrementalTimer {
 
  private:
   void collect_cone(const std::vector<NodeId>& seeds, bool forward, std::vector<NodeId>& out);
+  void propagate_buckets(bool forward, IncrementalStats& st);
   bool set_at(NodeId v, Delay nv, IncrementalStats& st);
   bool set_rt(NodeId v, Delay nv, IncrementalStats& st);
   void mark_changed(NodeId v, IncrementalStats& st);
@@ -70,6 +75,10 @@ class IncrementalTimer {
   TimingState s_;
   std::vector<NodeId> order_;
   std::vector<std::uint32_t> rank_;
+  // LevelBuckets: level k owns bucket_[level_offset_[k] .. level_offset_[k + 1]), which is as
+  // large as the level, so it can never overflow; bucket_size_[k] entries are in use.
+  std::vector<std::uint32_t> level_, level_offset_, bucket_size_;
+  std::vector<NodeId> bucket_;
   std::vector<NodeId> seeds_fwd_, seeds_bwd_;  // pending: dst / src of changed edges
   std::uint64_t pending_edges_ = 0;
   // Scratch flags, all zero between calls.

@@ -20,11 +20,12 @@ void expect_pass(const TraceResult& r) {
   CHECK(r.ok());
 }
 
-// A random inline trace: random DAG, interleaved single and batched edits in both modes,
+// A random inline trace: random DAG, interleaved single and batched edits in every mode,
 // resets, and a `check` after every update.
 std::string random_trace(std::uint64_t seed) {
   Rng rng(seed);
   const char* kinds[] = {"layered", "reconvergent", "random", "chain"};
+  const char* modes[] = {"early_stop", "level_buckets", "conservative"};
   const EdgeList el = generate({.kind = kinds[seed % 4],
                                 .nodes = static_cast<NodeId>(30 + rng.uniform(0, 300)),
                                 .seed = seed,
@@ -42,7 +43,7 @@ std::string random_trace(std::uint64_t seed) {
       const int batch = rng.unit() < 0.3 ? static_cast<int>(rng.uniform(2, 20)) : 1;
       for (int b = 0; b < batch; ++b)
         t << "set " << rng.uniform(0, el.num_edges() - 1) << ' ' << (rng.unit() < 0.1 ? 0.0 : 120 * rng.unit()) << "\n";
-      t << "update " << (rng.unit() < 0.5 ? "early_stop" : "conservative") << "\ncheck\n";
+      t << "update " << modes[rng.uniform(0, 2)] << "\ncheck\n";
     } else if (k < 9) {
       t << "update\ncheck\n";  // nothing pending
     } else {

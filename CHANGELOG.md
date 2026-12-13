@@ -56,6 +56,16 @@ are listed under **Changed**, because they break comparability with earlier resu
   offers `git submodule update --init` for a missing TBB; `.meta.json` records `tbb_source`.
 - `.github/workflows/macos.yml`: README quick start on macOS 14 and 15 (with oneTBB installed
   by `check_env.sh --yes`, and without TBB), zsh/bash `env.sh`, and an ASan/UBSan job.
+- `--representation csr_level` (`include/graph/relabel.hpp`): CSR with nodes renumbered in
+  level order, so propagation walks memory almost sequentially. Its preparation cost is the
+  new `relabel` phase. Edge ids do not change.
+- `--inc-mode level_buckets` (`IncMode::LevelBuckets`): early-stop incremental update with one
+  bucket per level instead of a priority queue. Evaluates the same nodes as `early_stop`.
+  Traces accept `update level_buckets`.
+- `--barrier spin_merged,block_merged`: `LevelPool` runs consecutive narrow levels on one
+  thread without a barrier between them. `spin` and `block` are unchanged.
+- `configs/layout.json`, `configs/layout_ordered.json`, `configs/narrow_levels.json`, and an
+  "Experiment F" section in `analyze_results.py` when `csr_level` rows are present.
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read

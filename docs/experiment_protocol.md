@@ -28,6 +28,7 @@ freshly allocated structures.
 |---|---|---|
 | `generate` | generator call (once per run) | validation, statistics |
 | `build` / `push_back`, `counting_sort` | constructing the representation, both directions | — |
+| `relabel` / `level_order` (`csr_level`) | the extra preparation of `csr_level`: building a CSR from the original edge list, Kahn sort, renumbering the edge list | the same per-node permutation of constraints and reference values |
 | `topo_indegree` / `kahn` | indegree initialization inside Kahn | — |
 | `topo_sort` / `kahn` | whole Kahn sort, including indegree init and the cycle check | `is_topological_order` validation |
 | `topo_sort` / `dfs` | iterative DFS incl. colors, explicit stack, back-edge detection, final reversal | validation |
@@ -43,7 +44,7 @@ freshly allocated structures.
 | `arrival`, `required` / `dag_parallel_tbb` | resetting the atomic counters + one dependency-driven pass, arena already running | comparison |
 | `edge_insert` / `append` (list) | inserting ⌈1 % · \|E\|⌉ forward edges with `add_edge` | — |
 | `edge_insert` / `rebuild` (CSR) | rebuilding the CSR from the extended edge list | copying the edge list |
-| `incremental` / `conservative`, `early_stop` | applying all edge-delay changes + one `update()` | reset, comparison, affected-region preview |
+| `incremental` / `conservative`, `early_stop`, `level_buckets` | applying all edge-delay changes + one `update()` | reset, comparison, affected-region preview |
 | `full_recompute` / `pull` | arrival + required + slack on the modified delays, cached topological order | comparison |
 
 Derived quantities:
@@ -60,6 +61,11 @@ Derived quantities:
   function of the graph seed, distribution and ratio) is used for every mode and
   repetition. New delays are drawn uniformly from the generator's delay range, so
   updates both increase and decrease delays.
+- `level_buckets` evaluates exactly the same nodes as `early_stop`; only the queue differs
+  (one bucket per level instead of a priority queue). Its level table is built in the
+  `IncrementalTimer` constructor, which is not timed, like the topological order.
+- With `--representation csr_level` the same update sets (by edge id) also run on the
+  renumbered graph, with their own `full_recompute` baseline.
 - Distributions:
   - `distributed`: k distinct edges sampled uniformly.
   - `localized`: undirected BFS from a random node, taking edges in discovery order
@@ -103,6 +109,8 @@ Derived quantities:
   once per (thread count, barrier kind) per repetition. Creation is timed as
   `pool_start` and reused for the arrival and required passes. Threads are not pinned.
   The spin barrier assumes p ≤ physical cores; with oversubscription use `block`.
+- `spin_merged` / `block_merged`: consecutive levels of at most 256 nodes (one worker slice)
+  are evaluated by the calling thread, with one barrier after the whole run of levels.
 - oneTBB engines (`--barrier tbb,tbb_dag`): `TbbPool` limits concurrency to `p` with
   `tbb::global_control` and a `tbb::task_arena(p)`; TBB's worker threads are shared
   process-wide and reused between pools after the first one is created. `.meta.json`

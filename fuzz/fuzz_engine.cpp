@@ -2,7 +2,8 @@
 // edges only, so always acyclic), per-node constraints and a sequence of delay edits, then
 //   1. checks every engine variant against the reference engine (tests/engine_check.hpp),
 //   2. replays the edits through the incremental timer, alternating modes, and checks the
-//      result against the reference after every update.
+//      result against the reference after every update. A second timer runs the same edits
+//      in LevelBuckets mode.
 // A mismatch aborts with a description, so libFuzzer saves the input as a crash.
 #include <cstdint>
 #include <cstdio>
@@ -66,6 +67,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   if (el.edges.empty()) return 0;
   CsrGraph g(el);
   IncrementalTimer timer(g, c);
+  CsrGraph bucket_graph(el);
+  IncrementalTimer bucket_timer(bucket_graph, c);
   const std::uint32_t rounds = in.range(0, 12);
   for (std::uint32_t round = 0; round < rounds; ++round) {
     const std::uint32_t batch = in.range(1, 6);
@@ -74,10 +77,17 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
       const Delay d = pick_delay(in);
       el.edges[e].delay = d;
       timer.set_edge_delay(e, d);
+      bucket_timer.set_edge_delay(e, d);
     }
     timer.update(in.flag() ? IncMode::Conservative : IncMode::EarlyStop);
-    const CompareResult r = compare_timing(timer.state(), *oracle::reference_engine(el, c));
-    if (!r.pass) report("incremental", std::to_string(r.mismatches) + " mismatching value(s)");
+    bucket_timer.update(IncMode::LevelBuckets);
+    const TimingState ref = *oracle::reference_engine(el, c);
+    for (const IncrementalTimer* t : {&timer, &bucket_timer}) {
+      const CompareResult r = compare_timing(t->state(), ref);
+      if (!r.pass)
+        report(t == &timer ? "incremental" : "incremental/level_buckets",
+               std::to_string(r.mismatches) + " mismatching value(s)");
+    }
   }
   return 0;
 }

@@ -103,6 +103,34 @@ def graphs(S):
     return sorted({(k[0], k[1], k[2]) for k in S}, key=lambda g: (g[0], g[1], g[2]))
 
 
+def layout_section(S):
+    """Experiment F: the same engines on CSR and on CSR with nodes renumbered in level order."""
+    md = ["## Experiment F — node order (CSR vs csr_level)", "",
+          "csr_level = the same graph with nodes renumbered in level order. relabel = CSR build + Kahn sort + "
+          "renumbering, paid once per graph; break-even = full AT+RT passes after which it is repaid.", ""]
+    body = []
+    for g in graphs(S):
+        rl = get(S, *g, "csr_level", "relabel", "level_order")
+        runs = sorted({(k[5] != "pull", k[5], k[6]) for k in S if k[4] == "required"})
+        for _, alg, t in runs:
+            pair = [[get(S, *g, r, ph, alg, t) for ph in ("arrival", "required")] for r in ("csr", "csr_level")]
+            if rl and all(all(x) for x in pair):
+                a, b = (sum(x["median"] for x in p) for p in pair)
+                body.append([*g[:2], "serial" if alg == "pull" else engine_name(alg), t, us(a), us(b), f"{a / b:.2f}",
+                             us(rl["median"]), f"{rl['median'] / (a - b):.1f}" if a > b else "never"])
+    md += [table(["topology", "nodes", "engine", "threads", "AT+RT csr µs", "AT+RT csr_level µs", "csr/csr_level",
+                  "relabel µs", "break-even"], body), ""]
+    body = []
+    for k in sorted(k for k in S if k[3] == "csr" and k[4] in ("incremental", "full_recompute")):
+        a, b = S[k], S.get(k[:3] + ("csr_level",) + k[4:])
+        if b:
+            body.append([k[0], k[1], k[8], f"{k[7] * 100:g}%", "full recompute" if k[4] == "full_recompute" else k[5],
+                         us(a["median"]), us(b["median"]), f"{a['median'] / b['median']:.2f}" if b["median"] > 0 else "-"])
+    if body:
+        md += [table(["topology", "nodes", "dist", "ratio", "mode", "csr µs", "csr_level µs", "csr/csr_level"], body), ""]
+    return md
+
+
 def report(rows, S):
     md = ["# Timing Graph Lab — results summary", ""]
     md += [f"- rows: {len(rows)}; commits: {', '.join(sorted({r['git_commit'] for r in rows}))}",
@@ -169,7 +197,7 @@ def report(rows, S):
     keys = sorted({(k[0], k[1], k[2], k[7], k[8]) for k in S if k[4] == "incremental"})
     for (topo, n, f, ratio, dist) in keys:
         full = get(S, topo, n, f, "csr", "full_recompute", "pull", 1, ratio, dist)
-        for alg in ("conservative", "early_stop"):
+        for alg in ("conservative", "early_stop", "level_buckets"):
             inc = get(S, topo, n, f, "csr", "incremental", alg, 1, ratio, dist)
             if inc and full:
                 body.append([topo, n, dist, f"{ratio * 100:g}%", inc["updated"], alg, int(inc["affected"]),
@@ -181,7 +209,7 @@ def report(rows, S):
     md += ["## Experiment D — level-parallel propagation (CSR)", "",
            "Speedup(p) = T_1 / T_p with T_1 = serial pull AT+RT; efficiency = speedup / p. "
            "Algorithm-only = arrival+required; end-to-end adds levelize (dag_prepare for tbb_dag) + pool_start. "
-           "Engine spin/block = LevelPool barrier kinds, tbb = level-parallel oneTBB, "
+           "Engine spin/block = LevelPool barrier kinds (_merged = no barrier between narrow levels), tbb = level-parallel oneTBB, "
            "tbb_dag = dependency-driven oneTBB (no levels).", ""]
     body = []
     algs = sorted({k[5] for k in S if k[5].startswith(("level_parallel", "dag_parallel"))})
@@ -221,6 +249,9 @@ def report(rows, S):
                          us(ak["median"]) if ak else "-", us(ad["median"]) if ad else "-"])
     md += [table(["topology", "nodes", "kahn µs", "(indegree init)", "dfs µs", "bfs µs", "aux MiB k/d/b",
                   "BFS order valid", "AT kahn-order", "AT dfs-order"], body), ""]
+
+    if any(k[3] == "csr_level" for k in S):
+        md += layout_section(S)
 
     md += ["## Memory and noise", "",
            "peak_rss_bytes is process-wide (the whole run, incl. reference engine and both representations); "

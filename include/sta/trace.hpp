@@ -14,7 +14,7 @@
 //   period <r0>                  default sink required time (default: max arrival of the initial graph)
 //   --- the first command below starts the timer; graph commands are not allowed after it ---
 //   set <edge> <delay>           change one edge delay (pending until update)
-//   update [early_stop|conservative]   propagate pending edits (default early_stop)
+//   update [early_stop|level_buckets|conservative]   propagate pending edits (default early_stop)
 //   reset                        restore every original delay and recompute
 //   check                        compare AT, RT and slack of every node with the reference engine
 //   expect <at|rt|slack> <node> <value>   exact value check (within the comparison tolerance)

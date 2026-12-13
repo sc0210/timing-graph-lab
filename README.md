@@ -120,6 +120,7 @@ python3 scripts/run_suite.py configs/parallel_tbb.json    # Experiment D with th
 | `--barrier` | CSV `algorithm` | Schedule |
 |---|---|---|
 | `spin`, `block` | `level_parallel_spin`, `level_parallel_block` | `LevelPool`: fixed `std::thread` workers, one barrier per level |
+| `spin_merged`, `block_merged` | `level_parallel_spin_merged`, `level_parallel_block_merged` | as above, but consecutive levels of ≤ 256 nodes run on one thread with a single barrier after them |
 | `tbb` | `level_parallel_tbb` | one `tbb::parallel_for` per level (work stealing, 256-node grain); levels ≤ 256 nodes run inline |
 | `tbb_dag` | `dag_parallel_tbb` | no levels: a node runs when its last predecessor finishes (atomic counters + `parallel_for_each` feeder); needs a `dag_prepare` pass |
 
@@ -167,14 +168,15 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | `include/graph/edge_list.hpp` | Canonical `EdgeList` / `GraphInput` (§4.1), validation, fingerprint, save/load |
 | `include/graph/adjacency_list.hpp` | Adjacency List with in + out vectors (§4.2) |
 | `include/graph/csr_graph.hpp` | SoA CSR: `out_offsets/out_dst/out_delay`, `in_offsets/in_src/in_delay` (§4.3) |
+| `include/graph/relabel.hpp` | Renumbers nodes in level order for memory locality (`--representation csr_level`) |
 | `include/graph/generators.hpp` | Deterministic chain / layered / reconvergent / random DAGs (§5) |
 | `include/graph/graph_stats.hpp` | Sources, sinks, fanout/fanin histograms (§5.3 item 7) |
 | `include/graph/traversal.hpp` | Kahn (with indegree-init timing), DFS topo sort, BFS, levelization (§6.1) |
 | `include/sta/arrival.hpp`, `required.hpp` | Pull / push arrival, required, slack, level-parallel versions (§6.2, §6.3, §6.6) |
-| `include/sta/level_pool.hpp` | Fixed worker pool, one barrier per level; spin or blocking barrier (§6.6) |
+| `include/sta/level_pool.hpp` | Fixed worker pool, one barrier per level; spin or blocking barrier, optional merging of narrow levels (§6.6) |
 | `third_party/oneTBB` | oneTBB v2022.3.0 as a git submodule (optional; see [oneTBB engines](#optional-onetbb-engines)) |
 | `include/sta/tbb_parallel.hpp` | Optional oneTBB engines: level-parallel `parallel_for` and dependency-driven DAG scheduling |
-| `include/sta/incremental.hpp` | Incremental STA, conservative and early-stop modes (§6.4, §6.5) |
+| `include/sta/incremental.hpp` | Incremental STA: conservative, early-stop, and early-stop with level buckets (§6.4, §6.5) |
 | `include/sta/oracle.hpp` | Path-enumeration and relaxation oracles, independent O(V+E) reference engine (§7.3) |
 | `include/sta/compare.hpp` | Tolerance comparison ε_abs + ε_rel·max(\|x\|,\|y\|), NaN/∞ checks (§7.4) |
 | `src/benchmark/timing_graph_bench.cpp` | Experiment driver / CLI (§10.1), CSV writer (§9.1) |
@@ -191,7 +193,7 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | `scripts/plot_results.py` | The three §12.1 figures: runtime vs size, parallel speedup, incremental speedup (needs matplotlib) |
 | `env.sh` | Sourceable shell environment: PATH, variables, `tgl_*` helpers |
 | `.github/` | CI workflows: Linux (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite) and macOS (quick start with/without oneTBB, ASan/UBSan); issue and PR templates |
-| `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C) |
+| `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C), `narrow_levels` (Exp. D), `layout` and `layout_ordered` (Exp. F) |
 | `docs/experiment_protocol.md` | What exactly each phase times, statistics, environment recording |
 | `docs/validation_report.md` | Test levels, gate results, bugs found, verification evidence |
 | `docs/report.md` | Pilot experiment report in the §12.2 template, one section per experiment |
@@ -205,7 +207,9 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | Exp. C — incremental | `incremental.json` | ratio 0, 0.01, 0.1, 1, 5, 10 % × localized/distributed/critical × conservative/early-stop |
 | Exp. D — threads | `parallel.json` | 1/2/4 threads × spin/blocking barrier, 100K and 1M (chain capped at 100K) |
 | Exp. D — threads + oneTBB | `parallel_tbb.json` | as above, plus `tbb` and `tbb_dag` engines (needs a TBB build) |
+| Exp. D — narrow levels | `narrow_levels.json` | one barrier per level vs merged narrow levels, on 50-node levels and the chain |
 | Exp. E — BFS/DFS/Kahn | `baseline.json` | traversal cost + same propagation over Kahn vs DFS orders |
+| Exp. F — node order (not in the plan) | `layout.json`, `layout_ordered.json` | CSR vs CSR renumbered in level order, full and incremental; `level_buckets` vs `early_stop`; control with unshuffled input |
 
 ## Output (§9.1)
 

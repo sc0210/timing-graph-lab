@@ -3,6 +3,7 @@
 #include "../test_main.hpp"
 #include "graph/adjacency_list.hpp"
 #include "graph/generators.hpp"
+#include "graph/relabel.hpp"
 #include "sta/incremental.hpp"
 #include "sta/level_pool.hpp"
 #ifdef TGL_HAVE_TBB
@@ -95,7 +96,16 @@ TEST(all_engines_match_reference) {
         propagate_required_parallel(g, L, c, p.rt, pool);
         compute_slack(p);
         CHECK(matches(p, ref));
+        LevelPool merged(threads, threads == 2 ? BarrierKind::Block : BarrierKind::Spin, /*merge_narrow=*/true);
+        TimingState q;
+        q.resize(el.num_nodes);
+        propagate_arrival_parallel(g, L, c, q.at, merged);
+        propagate_required_parallel(g, L, c, q.rt, merged);
+        compute_slack(q);
+        CHECK(matches(q, ref));
       }
+      const Relabeling r = relabel_by_order(el, order);
+      CHECK(matches(relabel_state(full_sta(CsrGraph(r.el), relabel_constraints(c, r.new_id)), order), ref));
 #ifdef TGL_HAVE_TBB
       const DagSchedule dag = make_dag_schedule(g);
       for (int threads : {1, 2, 4}) {
@@ -118,7 +128,7 @@ TEST(all_engines_match_reference) {
 
 TEST(incremental_matches_reference_after_random_edits) {
   // Arrival, Required and Slack checked separately (plan §6.5), both modes, single and batched updates.
-  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop})
+  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets})
     for (const char* kind : kKinds)
       for (std::uint64_t seed = 1; seed <= 4; ++seed) {
         EdgeList el = generate({.kind = kind, .nodes = 2000, .seed = seed, .fanout = 2.2, .layers = 40});
@@ -147,6 +157,28 @@ TEST(incremental_matches_reference_after_random_edits) {
         t.reset(orig);
         CHECK(bit_equal(t.state(), *oracle::reference_engine(orig, c)));
       }
+}
+
+TEST(level_buckets_evaluate_the_same_nodes_as_early_stop) {
+  for (const char* kind : kKinds) {
+    const EdgeList el = generate({.kind = kind, .nodes = 5000, .seed = 6, .fanout = 2.5, .layers = 60});
+    CsrGraph g1(el), g2(el);
+    IncrementalTimer a(g1, {.default_required = 3000}), b(g2, {.default_required = 3000});
+    Rng rng(17);
+    for (int round = 0; round < 40; ++round) {
+      for (int k = 0; k < 1 + round % 9; ++k) {
+        const auto e = static_cast<EdgeId>(rng.uniform(0, el.num_edges() - 1));
+        const Delay d = 100 * rng.unit();
+        a.set_edge_delay(e, d);
+        b.set_edge_delay(e, d);
+      }
+      const auto sa = a.update(IncMode::EarlyStop), sb = b.update(IncMode::LevelBuckets);
+      CHECK_EQ(sa.forward_evals, sb.forward_evals);
+      CHECK_EQ(sa.backward_evals, sb.backward_evals);
+      CHECK_EQ(sa.changed_nodes, sb.changed_nodes);
+      CHECK(bit_equal(a.state(), b.state()));
+    }
+  }
 }
 
 TEST(conservative_region_bounds_early_stop_work) {

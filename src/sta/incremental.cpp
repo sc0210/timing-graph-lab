@@ -16,6 +16,13 @@ IncrementalTimer::IncrementalTimer(CsrGraph& g, TimingConstraints c)
   if (!topo.is_dag) throw std::invalid_argument("IncrementalTimer requires a DAG");
   order_ = std::move(topo.order);
   for (std::uint32_t i = 0; i < order_.size(); ++i) rank_[order_[i]] = i;
+  Levels levels = levelize(g_, order_);
+  level_.resize(g_.num_nodes());
+  for (std::size_t k = 0; k < levels.num_levels(); ++k)
+    for (NodeId v : levels.level(k)) level_[v] = static_cast<std::uint32_t>(k);
+  bucket_size_.assign(levels.num_levels(), 0);
+  level_offset_ = std::move(levels.offsets);
+  bucket_.resize(g_.num_nodes());
   full_recompute();
 }
 
@@ -104,6 +111,37 @@ bool IncrementalTimer::set_rt(NodeId v, Delay nv, IncrementalStats& st) {
   return true;
 }
 
+void IncrementalTimer::propagate_buckets(bool forward, IncrementalStats& st) {
+  const std::vector<NodeId>& seeds = forward ? seeds_fwd_ : seeds_bwd_;
+  if (seeds.empty()) return;
+  std::size_t queued = 0;
+  auto schedule = [&](NodeId v) {
+    if (in_queue_[v]) return;
+    in_queue_[v] = 1;
+    const std::uint32_t k = level_[v];
+    bucket_[level_offset_[k] + bucket_size_[k]++] = v;
+    ++queued;
+  };
+  std::uint32_t k = level_[seeds.front()];
+  for (NodeId v : seeds) {
+    schedule(v);
+    k = forward ? std::min(k, level_[v]) : std::max(k, level_[v]);
+  }
+  // Evaluating level k only schedules nodes at later levels, so its bucket is final when visited.
+  for (; queued > 0; forward ? ++k : --k) {
+    for (std::uint32_t i = 0; i < bucket_size_[k]; ++i) {
+      const NodeId v = bucket_[level_offset_[k] + i];
+      in_queue_[v] = 0;
+      const bool changed =
+          forward ? set_at(v, eval_arrival(g_, s_.at, c_, v), st) : set_rt(v, eval_required(g_, s_.rt, c_, v), st);
+      if (changed)
+        for (const Arc& a : forward ? g_.fanout(v) : g_.fanin(v)) schedule(a.node);
+    }
+    queued -= bucket_size_[k];
+    bucket_size_[k] = 0;
+  }
+}
+
 IncrementalStats IncrementalTimer::update(IncMode mode) {
   IncrementalStats st;
   st.updated_edges = pending_edges_;
@@ -122,6 +160,9 @@ IncrementalStats IncrementalTimer::update(IncMode mode) {
     for (NodeId v : region) mark_[v] = 0;
     std::sort(region.begin(), region.end(), [&](NodeId a, NodeId b) { return by_rank(b, a); });
     for (NodeId v : region) set_rt(v, eval_required(g_, s_.rt, c_, v), st);
+  } else if (mode == IncMode::LevelBuckets) {
+    propagate_buckets(true, st);
+    propagate_buckets(false, st);
   } else {
     std::priority_queue<std::uint32_t, std::vector<std::uint32_t>, std::greater<>> fwd;  // min rank first
     for (NodeId v : seeds_fwd_)

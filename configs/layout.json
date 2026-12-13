@@ -1,0 +1,31 @@
+{
+  "name": "layout",
+  "description": "Experiment F: nodes renumbered in level order (csr_level) vs the generator's shuffled ids (csr), for full propagation (serial and parallel) and incremental updates; plus level buckets vs the priority queue of early_stop.",
+  "repetitions": 10,
+  "warmup": 2,
+  "matrices": [
+    {
+      "topology": ["layered", "reconvergent", "random"],
+      "nodes": [100000, 1000000],
+      "layers": [100],
+      "fanout": [4],
+      "seed": [20261017, 20261018, 20261019],
+      "representation": "csr,csr_level",
+      "algorithm": "timing,parallel",
+      "threads": "1,4,6",
+      "barrier": "spin,spin_merged"
+    },
+    {
+      "topology": ["layered", "reconvergent", "random"],
+      "nodes": [100000],
+      "layers": [100],
+      "fanout": [4],
+      "seed": [20261017, 20261018, 20261019],
+      "representation": "csr,csr_level",
+      "algorithm": "incremental",
+      "update_ratio": "0.0001,0.001,0.01,0.05",
+      "update_dist": "localized,distributed,critical",
+      "inc_mode": "early_stop,level_buckets"
+    }
+  ]
+}

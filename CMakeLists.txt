@@ -147,7 +147,8 @@ target_compile_definitions(test_netlist PRIVATE TGL_BENCH_DIR="${CMAKE_CURRENT_S
 
 add_test(NAME bench_smoke
   COMMAND timing_graph_bench --topology reconvergent --nodes 3000 --layers 30 --repetitions 1 --warmup 0
-          --threads 1,2 --output ${CMAKE_BINARY_DIR}/bench_smoke.csv)
+          --threads 1,2 --representation list,csr,csr_level --barrier spin,block,spin_merged,block_merged
+          --inc-mode conservative,early_stop,level_buckets --output ${CMAKE_BINARY_DIR}/bench_smoke.csv)
 set_tests_properties(bench_smoke PROPERTIES LABELS integration)
 # Fuzz targets. Each is always built as <target>_replay (corpus + deterministic random
 # inputs, a regular test on every compiler); TGL_FUZZ=ON also builds the libFuzzer binary.

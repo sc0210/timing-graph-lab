@@ -1,6 +1,8 @@
 // L1 unit tests. T01-T14 refer to the required test cases of plan §7.2.
 #include <unistd.h>
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -10,6 +12,7 @@
 #include "graph/adjacency_list.hpp"
 #include "graph/generators.hpp"
 #include "graph/graph_stats.hpp"
+#include "graph/relabel.hpp"
 #include "sta/incremental.hpp"
 #include "sta/level_pool.hpp"
 #ifdef TGL_HAVE_TBB
@@ -145,7 +148,7 @@ TEST(T09_single_edge_update_matches_full_recompute) {
 }
 
 TEST(T10_increase_and_decrease_both_match) {
-  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop}) {
+  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets}) {
     EdgeList el = plan_example();
     CsrGraph g(el);
     const TimingConstraints c{.default_required = 10};
@@ -174,7 +177,7 @@ TEST(T10b_early_stop_halts_when_value_unchanged) {
 
 TEST(T11_overlapping_multi_edge_updates) {
   // Updates on the same path, the same edge twice, and edges sharing a reconvergence point.
-  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop}) {
+  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets}) {
     EdgeList el = plan_example();
     CsrGraph g(el);
     const TimingConstraints c{.default_required = 10};
@@ -208,6 +211,78 @@ TEST(T12_parallel_matches_single_thread) {
         CHECK(matches(p, serial));
       }
     }
+}
+
+TEST(T12c_merged_narrow_levels_match_and_skip_no_node) {
+  // Widths around kGrain: runs of narrow levels at the start, between wide levels, and at the end.
+  for (NodeId layers : {2u, 15u, 200u, 3000u}) {
+    const EdgeList el = generate({.kind = "layered", .nodes = 12000, .seed = 5, .layers = layers});
+    CsrGraph g(el);
+    const TimingConstraints c{.default_required = 5000};
+    const TimingState serial = full_sta(g, c);
+    const Levels L = levelize(g, kahn_topo_sort(g).order);
+    for (BarrierKind kind : {BarrierKind::Spin, BarrierKind::Block})
+      for (int threads : {1, 2, 4}) {
+        LevelPool pool(threads, kind, /*merge_narrow=*/true);
+        for (int rep = 0; rep < 2; ++rep) {
+          TimingState p;
+          p.resize(g.num_nodes());
+          propagate_arrival_parallel(g, L, c, p.at, pool);
+          propagate_required_parallel(g, L, c, p.rt, pool);
+          compute_slack(p);
+          CHECK(bit_equal(p, serial));
+        }
+      }
+  }
+  // Hand-made widths: narrow, narrow, wide, narrow, wide, wide, narrow, narrow.
+  Levels mixed;
+  mixed.offsets = {0};
+  for (std::uint32_t w : {1u, 256u, 257u, 3u, 1000u, 600u, 2u, 1u}) mixed.offsets.push_back(mixed.offsets.back() + w);
+  mixed.nodes.resize(mixed.offsets.back());
+  for (NodeId v = 0; v < mixed.nodes.size(); ++v) mixed.nodes[v] = v;
+  LevelPool pool(3, BarrierKind::Block, /*merge_narrow=*/true);
+  for (bool reverse : {false, true}) {
+    std::vector<int> visits(mixed.nodes.size(), 0);
+    std::atomic<int> slices{0};
+    pool.run(mixed, reverse, [&](std::span<const NodeId> nodes) {
+      ++slices;
+      for (NodeId v : nodes) ++visits[v];
+    });
+    CHECK(std::all_of(visits.begin(), visits.end(), [](int n) { return n == 1; }));
+    CHECK_EQ(slices.load(), 1 + 1 + 2 + 1 + 3 + 3 + 1 + 1);  // wide levels are still split
+  }
+}
+
+TEST(relabel_by_level_order_keeps_edges_and_timing) {
+  // plan example: levels {A, B}, {C, D}, {E}, i.e. the ids are already in level order; reverse them first.
+  EdgeList el = plan_example();
+  for (Edge& e : el.edges) e = {4 - e.src, 4 - e.dst, e.delay};
+  const auto order = kahn_topo_sort(CsrGraph(el)).order;
+  const Relabeling r = relabel_by_order(el, order);
+  CHECK_EQ(r.el.num_edges(), el.num_edges());
+  for (EdgeId e = 0; e < el.num_edges(); ++e) {  // same edge ids, and every edge points to a higher id
+    CHECK_EQ(order[r.el.edges[e].src], el.edges[e].src);
+    CHECK_EQ(order[r.el.edges[e].dst], el.edges[e].dst);
+    CHECK_EQ(r.el.edges[e].delay, el.edges[e].delay);
+    CHECK(r.el.edges[e].src < r.el.edges[e].dst);
+  }
+  for (const char* kind : kKinds) {
+    const EdgeList big = generate({.kind = kind, .nodes = 3000, .seed = 8, .fanout = 3, .layers = 30});
+    const CsrGraph g(big);
+    const auto kahn = kahn_topo_sort(g).order;
+    const Relabeling rb = relabel_by_order(big, kahn);
+    const CsrGraph rg(rb.el);
+    const auto new_order = kahn_topo_sort(rg).order;
+    CHECK(std::is_sorted(new_order.begin(), new_order.end()));  // ids follow the visit order
+    const Levels levels = levelize(rg, new_order);
+    CHECK(std::is_sorted(levels.nodes.begin(), levels.nodes.end()));  // and are grouped by level
+    TimingConstraints c{.default_required = 900};
+    for (NodeId v = 0; v < big.num_nodes; ++v) {
+      c.arrival_override.push_back(v % 13);
+      c.required_override.push_back(800 + v % 17);
+    }
+    CHECK(bit_equal(relabel_state(full_sta(rg, relabel_constraints(c, rb.new_id)), kahn), full_sta(g, c)));
+  }
 }
 
 #ifdef TGL_HAVE_TBB
