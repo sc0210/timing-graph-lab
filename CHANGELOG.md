@@ -56,6 +56,9 @@ are listed under **Changed**, because they break comparability with earlier resu
   offers `git submodule update --init` for a missing TBB; `.meta.json` records `tbb_source`.
 - `.github/workflows/macos.yml`: README quick start on macOS 14 and 15 (with oneTBB installed
   by `check_env.sh --yes`, and without TBB), zsh/bash `env.sh`, and an ASan/UBSan job.
+- Results from an Intel Core i5-10500T in `results/i5-10500T/`, with
+  `configs/parallel_6core.json` (1/2/4/6 threads) and `configs/parallel_smt.json`
+  (6 vs 12 threads).
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read
