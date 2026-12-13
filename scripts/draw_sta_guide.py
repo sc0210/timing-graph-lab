@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Draw the figures of docs/netlist_to_sta.zh-TW.md (stdlib only).
+"""Draw the figures of docs/netlist_to_sta.zh-TW.md and build its interactive version (stdlib only).
 
-usage: scripts/draw_sta_guide.py [--out-dir docs/figures/netlist_to_sta]
+usage: scripts/draw_sta_guide.py
+
+Writes docs/figures/netlist_to_sta/*.svg and docs/netlist_to_sta.zh-TW.html, a single page with the
+same figures inline (text and controls: scripts/sta_guide_template.html) that needs no network.
 
 The example is benchmarks/iscas/seq_example.bench with AND = 2, XOR = 3, other gates 1 and a
 period of 5. Arrival, required and slack are computed here, not typed in, so the figures stay
 consistent; timing_graph_sta prints the same values (the command is in the guide).
 """
 import argparse
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -419,17 +423,28 @@ def figures():
     }
 
 
+def html(figs):
+    page = (ROOT / "scripts/sta_guide_template.html").read_text(encoding="utf-8")
+    data = {"names": NAMES, "edges": [e[:2] for e in EDGES], "pos": POS, "order": sta(EDGES)["order"]}
+    for name, s in {**figs, "data": json.dumps(data)}.items():
+        page = page.replace("{{" + name + "}}", s.strip())
+    assert "{{" not in page, "unknown figure name in the template"
+    return page
+
+
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out-dir", default=str(ROOT / "docs/figures/netlist_to_sta"))
-    out = Path(ap.parse_args().out_dir)
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
+    out = ROOT / "docs/figures/netlist_to_sta"
     out.mkdir(parents=True, exist_ok=True)
-    for name, s in figures().items():
+    figs = figures()
+    for name, s in figs.items():
         s = s.replace("</defs>", f'</defs><rect width="100%" height="100%" fill="{c("bg")}"/>', 1)
         for k, v in COLORS.items():
             s = s.replace(f"var(--{k})", v)
         (out / f"{name}.svg").write_text(s, encoding="utf-8")
-    print(f"wrote {len(figures())} figures to {out}")
+    page = ROOT / "docs/netlist_to_sta.zh-TW.html"
+    page.write_text(html(figs), encoding="utf-8")
+    print(f"wrote {len(figs)} figures to {out} and {page}")
 
 
 if __name__ == "__main__":

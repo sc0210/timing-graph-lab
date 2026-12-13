@@ -3,6 +3,9 @@
 靜態時序分析（STA）要回答一個問題：**在最壞的情況下，每個訊號來得及在時脈週期內抵達嗎？**
 它不模擬電路，而是把電路變成一張圖，再把圖掃過兩遍。
 
+> **互動版：** 用瀏覽器開啟 [`netlist_to_sta.zh-TW.html`](netlist_to_sta.zh-TW.html)，可以播放、單步執行，也能改延遲和週期。
+> GitHub 只會顯示它的原始碼，請先 clone 或下載再開；不需要網路。
+
 本文用一個小電路走完整個流程，每一步都對應到專案裡的程式。圖由
 `scripts/draw_sta_guide.py` 產生，數值與 `timing_graph_sta` 的輸出相同，最後一節有重現的指令。
 
@@ -155,5 +158,5 @@ cmake -S . -B build && cmake --build build -j
 ./build/timing_graph_sta benchmarks/iscas/seq_example.bench \
   --gate-delay AND=2 --gate-delay XOR=3 --period 5 --out result.csv
 cat result.csv                          # 每個節點的 AT、RT、slack
-python3 scripts/draw_sta_guide.py       # 重新產生本文的圖
+python3 scripts/draw_sta_guide.py       # 重新產生本文的圖與互動版網頁
 ```

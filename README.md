@@ -16,7 +16,8 @@ min-plus propagation. Liberty, SDC, clocks, setup/hold and parasitics are out of
 
 **New to STA?** [From netlist to slack](docs/netlist_to_sta.zh-TW.md) (Traditional Chinese) explains, with
 diagrams and animations, how a netlist becomes a timing graph and how arrival, required and
-slack are computed on it.
+slack are computed on it. An interactive version, `docs/netlist_to_sta.zh-TW.html`, opens in any
+browser without a network connection.
 
 **Contents:** [Highlights](#highlights) · [Pilot findings](#pilot-findings) ·
 [Quick start](#quick-start) · [Layout](#layout-23) · [Experiments](#experiments--configs) ·
