@@ -57,6 +57,16 @@ are listed under **Changed**, because they break comparability with earlier resu
 - Results from an Intel Core i5-10500T in `results/i5-10500T/`, with
   `configs/parallel_6core.json` (1/2/4/6 threads) and `configs/parallel_smt.json`
   (6 vs 12 threads).
+- `docs/netlist_to_sta.zh-TW.md`: illustrated guide in Traditional Chinese, from a `.bench`
+  netlist to the timing graph, arrival, required and slack, with animated propagation,
+  and a self-contained interactive page next to it (`.html`). `scripts/draw_sta_guide.py`
+  computes the example, draws the figures and builds the page.
+- `docs/learning_notes.zh-TW.md`: mechanisms to study in OpenSTA and Tatum, with status and an
+  experiment log, and common SDC commands explained on the example circuit.
+- Setup and hold as waveforms: two figures in the learning notes and an animated section with
+  live formulas in the interactive page.
+- The README is now one page. Its reference sections moved to `docs/usage.md` (runs, configs, CSV
+  columns, sanitizers, oneTBB, shell environment) and `docs/design.md` (code layout, design decisions).
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read

@@ -1,0 +1,248 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>從 netlist 到 slack</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#eceef2);--mute:light-dark(#5b6270,#a3abb8);--line:light-dark(#9aa1ad,#5d6674);--soft:light-dark(#f1f3f6,#1c222b);--fwd:light-dark(#0b4f8a,#7db8ee);--fwds:light-dark(#dbe9f6,#173550);--bwd:light-dark(#c1121f,#ff8087);--bwds:light-dark(#fbe1e2,#4a1c22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif;overflow-x:clip}
+section,header{padding:clamp(28px,4vw,56px) max(5vw,16px)}section>*,header>*{max-width:1180px;margin-inline:auto}
+h1,h2{font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC',serif;line-height:1.2;text-wrap:balance}h1{font-size:clamp(32px,5vw,52px);margin-block:0 14px}h2{font-size:clamp(25px,3vw,34px);margin-block:0 12px}
+h3{font-size:18px;margin:0 0 6px}p{max-width:42em;margin-block:0 14px}section>p,header>p{max-width:1180px}section>p>span,header>p>span{display:block;max-width:42em}
+.tint{background:var(--bg);--bg:light-dark(#f1f3f6,#1c222b);--soft:light-dark(#fff,#0f1217)}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-block:1px solid var(--line);display:flex;gap:4px;padding:0 max(5vw,16px);overflow-x:auto}
+nav a{flex:none;padding:10px 12px;color:var(--ink);text-decoration:none;font-size:15px}nav a:hover{color:var(--fwd);text-decoration:underline}
+figure{margin:0 auto 18px}.scroll{overflow-x:auto}figure svg{display:block;width:100%;min-width:640px;height:auto}figcaption{color:var(--mute);font-size:15px;max-width:46em}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,530px),1fr));gap:12px 40px;align-items:center}.two figure{margin:0 0 18px}.two svg{min-width:520px}
+pre{overflow-x:auto;background:var(--soft);padding:14px 16px;border-radius:6px;font:14px/1.7 ui-monospace,Menlo,Consolas,monospace;margin:0 auto 18px}code{overflow-wrap:anywhere;font-size:.93em}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}@media(max-width:940px){.lab{grid-template-columns:minmax(0,1fr)}}
+button,input{font:inherit;color:inherit}button{min-height:44px;padding:0 16px;border:1.6px solid var(--ink);background:var(--bg);border-radius:6px;cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--fwd);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}input[type=range]{width:100%;height:44px;accent-color:var(--fwd);margin:0}
+#say{min-height:150px;margin-bottom:14px}#say b{font-size:20px;display:block}#say .f{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.in{display:grid;grid-template-columns:1fr 1fr;gap:10px}.in label{font-size:14px;color:var(--mute)}.in input{display:block;width:100%;height:44px;font-size:16px;padding:0 10px;border:1.6px solid var(--line);border-radius:6px;background:light-dark(#fff,#0f1217);color:var(--ink)}
+.kpi{display:flex;gap:28px;margin:14px 0 0}.kpi div{font-size:14px;color:var(--mute)}.kpi strong{display:block;font-size:34px;line-height:1.15;color:var(--ink)}.kpi .bad{color:var(--bwd)}
+table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+.note{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 40px;margin-top:8px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}}
+.sh-ctl{align-items:center;min-height:48px}.sh-eq{align-items:start;margin:8px auto 18px}#sh-lesson{min-height:3.4em}.sh-in{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 28px;margin-bottom:18px}.sh-in label{font-size:14px;color:var(--mute)}.sh-in output{float:right;color:var(--ink);font-weight:700;font-size:16px}
+.eq{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:8px}.eq .t,.eq .t>span{display:inline-flex;gap:8px}.eq .t>span{flex-direction:column;gap:0}.eq b{font-size:21px;line-height:1.3}.eq i{font-style:normal;font-size:19px;line-height:1.5}.eq small{font-size:13px;color:var(--mute)}.lab2{margin:0;font-size:14px;color:var(--mute)}.res{font-size:17px}.res strong{font-size:26px}.t{transition:opacity .2s}.t.off{opacity:.18}
+</style></head><body>
+<header><h1>從 netlist 到 slack</h1>
+<p><span>靜態時序分析（STA）不模擬電路。它把電路變成一張圖，往前掃一遍算「最晚何時到」，往後掃一遍算「最晚何時必須到」，兩者相減就知道來不來得及。</span></p>
+<div class="two"><figure><div class="scroll">{{circuit}}</div><figcaption>電路：四個閘、兩個正反器，n3 和 y 回授到正反器。</figcaption></figure>
+<figure><div class="scroll">{{graph}}</div><figcaption>同一個電路的 timing graph：訊號是節點，閘是邊，數字是延遲。藍色是起點，紅框是終點。</figcaption></figure></div></header>
+<nav aria-label="章節"><a href="#abstract">抽象化</a><a href="#flow">流程</a><a href="#order">計算順序</a><a href="#lab">逐步計算</a><a href="#sh">setup 與 hold</a><a href="#inc">增量更新</a><a href="#par">平行計算</a><a href="#real">與真正 STA 的差別</a><a href="#run">自己重現</a></nav>
+
+<section id="abstract"><h2>四條規則把電路變成圖</h2>
+<figure><div class="scroll">{{rules}}</div></figure>
+<div class="note"><div><h3>為什麼正反器要切開</h3><p>資料只在時脈邊緣通過，前後屬於不同週期。切開後，n3 → q1 → n1 這條回授就不再是迴圈。若還有迴圈，就是組合邏輯迴圈，程式會回報錯誤。</p></div>
+<div><h3>為什麼輸出要另加終點</h3><p>n2 是主要輸出，同時也推動 n3 和 y。加上 <code>n2:po</code> 後，輸出的期限才不會和內部路徑的期限混在一起。</p></div>
+<div><h3>刻意丟掉了邏輯功能</h3><p>圖裡只剩延遲，看不出是 AND 還是 XOR。所以 STA 不需要測試向量，但也會算到實際上不會發生的路徑，結果偏保守。</p></div></div></section>
+
+<section id="flow" class="tint"><h2>整個流程分成建圖和計算兩段</h2>
+<figure><div class="scroll">{{flow}}</div><figcaption>方塊內是專案裡的函式或類別名稱，對應命令列工具 timing_graph_sta 的執行順序。</figcaption></figure>
+<h3>圖怎麼存在記憶體裡</h3>
+<figure><div class="scroll">{{csr}}</div><figcaption>CSR 把所有邊壓進連續陣列。查 n2（編號 5）推動誰，只要看 out_offsets 的第 5、6 格。另有一組反方向的陣列，用來查「誰推動我」。</figcaption></figure></section>
+
+<section id="order"><h2>前級都算完，才輪到自己</h2>
+<figure><div class="scroll">{{levels}}</div><figcaption># 是 Kahn 排序的順序。每處理完一個節點，後級的「未完成前級數」減 1，減到 0 就排進佇列。排完的節點若比總數少，表示有迴圈。</figcaption></figure>
+<p><span>「層」是從起點走來最多經過幾條邊。同一層的節點沒有相依，可以同時算。單執行緒只需要順序，不需要分層。</span></p></section>
+
+<section id="lab" class="tint"><h2>一步一步算出 slack</h2>
+<p><span>按「播放」看完整過程。圓點帶著候選值沿邊移動：往前時節點取最大的，往後時取最小的。</span></p>
+<div class="row" id="phases"></div>
+<div class="lab"><div><div class="scroll" id="stage"></div><input type="range" id="pos" min="0" value="0" aria-label="計算步驟"><div class="row"><button id="play">播放</button><button id="prev">上一步</button><button id="next">下一步</button></div></div>
+<div><div id="say" aria-live="polite"></div><h3>改改看</h3><div class="in" id="params"></div><div class="kpi" id="kpi"></div></div></div></section>
+
+<section id="sh"><h2>從波形看 setup 和 hold</h2>
+<p><span>正反器 A 送資料給正反器 B。B 在時脈邊緣收資料，邊緣前後各有一段禁區，資料在裡面不能變。灰色是資料可能正在變化的時間：左緣由最快的路徑決定，右緣由最慢的路徑決定。</span></p>
+<div class="row" id="sh-presets" role="group" aria-label="情境"></div>
+<p id="sh-lesson"></p>
+<div class="scroll" id="sh-stage"></div>
+<input type="range" id="sh-pos" min="0" max="1000" value="1000" aria-label="時間">
+<div class="row sh-ctl"><button id="sh-play">播放</button><span id="sh-say"></span></div>
+<div class="two sh-eq"><div id="sh-setup"></div><div id="sh-hold"></div></div>
+<h3>拉動看看</h3><div class="sh-in" id="sh-params"></div>
+<div class="note"><div><h3>hold 和週期無關</h3><p>送出和檢查是同一個邊緣。把週期拉長，只有下一個邊緣往右移，救得了 setup，救不了 hold。</p></div>
+<div><h3>時脈晚到 B，一好一壞</h3><p>B 的兩個禁區一起往右移：離灰色右緣更遠，對 setup 有利；離左緣更近，對 hold 不利。</p></div>
+<div><h3>STA 不會真的跑波形</h3><p>它只算灰色的左右兩緣，就涵蓋了所有輸入，所以不需要測試訊號。這裡的圖是由公式畫出來的。</p></div></div></section>
+
+<section id="inc" class="tint"><h2>改一條邊，不必全部重算</h2>
+<p><span>每算完一個節點，值有變才通知下一個。藍圈是 AT 有變的節點，紅圈是 RT 有變的節點。完整計算要算 24 次（12 個節點，各算 AT 和 RT）。</span></p>
+<div class="two"><figure><h3>停得快：重算 2 次</h3><div class="scroll">{{inc_stop}}</div><figcaption>n2 的 AT 仍由 n1 決定，往前立刻停止；往後只有 b 受影響。</figcaption></figure>
+<figure><h3>傳得遠：重算 8 次</h3><div class="scroll">{{inc_spread}}</div><figcaption>這條邊在關鍵路徑上，12 個節點有 8 個改變。WNS 從 −1 變成 0，違規解決了。</figcaption></figure></div></section>
+
+<section id="par"><h2>同一層分頭算，層與層之間要等</h2>
+<figure><div class="scroll">{{parallel}}</div><figcaption>層太窄時大家都在等，所以又深又窄的圖不適合平行化。這是示意圖：實際程式每份至少 256 個節點，這麼小的圖只會用一個執行緒。</figcaption></figure></section>
+
+<section id="real" class="tint"><h2>真正的 STA 在同一個骨架上多了什麼</h2>
+<table class="stack"><thead><tr><th>項目</th><th>本專案</th><th>OpenSTA 這類工具</th></tr></thead><tbody id="cmp"></tbody></table></section>
+
+<section id="run"><h2>自己重現這些數字</h2>
+<pre>cmake -S . -B build &amp;&amp; cmake --build build -j
+./build/timing_graph_sta benchmarks/iscas/seq_example.bench \
+  --gate-delay AND=2 --gate-delay XOR=3 --period 5 --out result.csv
+cat result.csv</pre><p><span>輸出會是 max arrival 6、WNS −1、TNS −2，和上面的初始設定相同。</span></p></section>
+<script>{
+const D={{data}},N=D.names,$=id=>document.getElementById(id);
+$('cmp').innerHTML=[['閘延遲','固定數字，可依種類和 fanout 設定','查 Liberty 表格，取決於輸入斜率和輸出負載'],['連線延遲','不另外計算','由寄生電阻電容計算'],['上升與下降','不分','分開計算'],['正反器','clk-to-Q、setup、hold 都是 0','由元件庫提供'],['檢查','只看最晚抵達，類似 setup','setup 用最晚值，hold 用最早值'],['時脈','一個理想時脈，終點共用週期','多個時脈、時脈樹延遲、skew'],['例外','無','false path、multicycle path'],['製程與環境','一組數字','多個 corner 與 mode']].map(r=>'<tr>'+r.map((x,i)=>`<td data-l="${['項目','本專案','真正的 STA'][i]}">${x}</td>`).join('')+'</tr>').join('');
+const P=[['period','週期',5],['AND','AND 延遲',2],['NOR','NOR 延遲',1],['NOT','NOT 延遲',1],['XOR','XOR 延遲',3]],val={};
+P.forEach(([k,,v])=>val[k]=v);
+$('params').innerHTML=P.map(([k,l,v])=>`<label>${l}<input id="p-${k}" type="number" min="0" max="99" step="0.5" value="${v}"></label>`).join('');
+const gateOf={n1:'AND',n2:'NOR',n3:'NOT',y:'XOR'},fmt=x=>String(+x.toFixed(3)).replace('-','−');
+let E,R,steps,cur,moving=false,timer=0;const still=matchMedia('(prefers-reduced-motion:reduce)');
+function solve(){
+  E=D.edges.map(([u,v])=>[u,v,gateOf[N[v]]?val[gateOf[N[v]]]:0]);
+  const fi=N.map(()=>[]),fo=N.map(()=>[]);E.forEach(([u,v,w],i)=>{fi[v].push([u,w,i]);fo[u].push([v,w,i])});
+  const at=[],rt=[];D.order.forEach(v=>at[v]=fi[v].length?Math.max(...fi[v].map(([u,w])=>at[u]+w)):0);
+  [...D.order].reverse().forEach(v=>rt[v]=fo[v].length?Math.min(...fo[v].map(([u,w])=>rt[u]-w)):val.period);
+  R={fi,fo,at,rt,sl:rt.map((r,i)=>r-at[i])};
+  steps=[...D.order.map(v=>['at',v]),...[...D.order].reverse().map(v=>['rt',v]),['sl',-1]];
+}
+function draw(){
+  const [ph,v]=steps[cur],n=N.length,mv=moving&&ph!='sl',late=mv?' class="late"':'',doneA=ph=='at'?new Set(D.order.slice(0,cur+1)):new Set(D.order),doneR=ph=='at'?new Set():ph=='rt'?new Set([...D.order].reverse().slice(0,cur-n+1)):new Set(D.order);
+  const worst=Math.min(...R.sl),near=(a,b)=>Math.abs(a-b)<1e-9;
+  const hot=new Map();
+  if(ph=='at')R.fi[v].forEach(([u,w,i])=>hot.set(i,near(R.at[u]+w,R.at[v])?'fwd':'ink'));
+  if(ph=='rt')R.fo[v].forEach(([u,w,i])=>hot.set(i,near(R.rt[u]-w,R.rt[v])?'bwd':'ink'));
+  if(ph=='sl')E.forEach(([a,b,w],i)=>{if(near(R.sl[a],worst)&&near(R.sl[b],worst)&&near(R.at[a]+w,R.at[b]))hot.set(i,worst<0?'bwd':'fwd')});
+  const V=c=>`var(--${c})`,T=(x,y,s,c,z=15)=>`<text x="${x}" y="${y}" font-size="${z}" font-weight="700" text-anchor="middle" fill="${V(c)}" stroke="${V('bg')}" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${s}</text>`;
+  let s=`<svg viewBox="0 0 850 410" role="img" aria-label="timing graph 計算過程" style="display:block;width:100%;min-width:620px"><defs>${['ink','line','fwd','bwd'].map(k=>`<marker id="m-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="${V(k)}"/></marker>`).join('')}</defs>`;
+  E.forEach(([a,b,w],i)=>{const [x1,y1]=D.pos[N[a]],[x2,y2]=D.pos[N[b]],l=Math.hypot(x2-x1,y2-y1),dx=(x2-x1)/l,dy=(y2-y1)/l,e=N[b].includes(':')?34/dx:25,c=hot.get(i)||'line';
+    s+=`<path d="M${x1+dx*23} ${y1+dy*23}L${x2-dx*e} ${y2-dy*e}" stroke="${V(c)}" stroke-width="${hot.has(i)?(c=='ink'?2.5:4.5):1.6}" marker-end="url(#m-${c})"/>`+T(x1+(x2-x1)*.45,y1+(y2-y1)*.45+5,fmt(w),'ink')});
+  N.forEach((m,i)=>{const [x,y]=D.pos[m],sk=m.includes(':'),src=!R.fi[i].length;
+    if(i==v)s+=`<circle cx="${x}" cy="${y}" r="${sk?40:30}" fill="${V(ph=='at'?'fwds':'bwds')}" stroke="${V(ph=='at'?'fwd':'bwd')}" stroke-width="3"/>`;
+    s+=sk?`<rect x="${x-30}" y="${y-17}" width="60" height="34" rx="5" fill="${V('bwds')}" stroke="${V('bwd')}" stroke-width="2"/>`:`<circle cx="${x}" cy="${y}" r="22" fill="${V(src?'fwds':'bg')}" stroke="${V(src?'fwd':'ink')}" stroke-width="2"/>`;
+    s+=`<text x="${x}" y="${y+5}" font-size="14" font-weight="700" text-anchor="middle" fill="${V('ink')}">${m}</text>`;
+    const yy=y+(i==v?(sk?54:46):40);
+    if(ph=='sl')s+=T(x,yy,(R.sl[i]>1e-9?'+':'')+fmt(R.sl[i]),R.sl[i]<-1e-9?'bwd':'ink',17);
+    else{if(doneR.has(i))s+=`<g${i==v?late:''}>${T(x,yy,'RT '+fmt(R.rt[i]),'bwd')}</g>`;else if(doneA.has(i))s+=`<g${i==v?late:''}>${T(x,yy,'AT '+fmt(R.at[i]),'fwd')}</g>`}});
+  const dots=[];if(mv)(ph=='at'?R.fi:R.fo)[v].forEach(([u,w])=>{const [x1,y1]=D.pos[N[u]],[x2,y2]=D.pos[N[v]],l=Math.hypot(x2-x1,y2-y1),q=25/l;dots.push([(x2-x1)*(1-2*q),(y2-y1)*(1-2*q)]);const cx=x1+(x2-x1)*q,cy=y1+(y2-y1)*q,t=fmt(ph=='at'?R.at[u]+w:R.rt[u]-w);s+=`<g class="dot"><circle cx="${cx}" cy="${cy}" r="15" fill="${V(ph=='at'?'fwd':'bwd')}"/><text x="${cx}" y="${cy+5}" font-size="14" font-weight="700" text-anchor="middle" fill="${V('bg')}">${t}</text></g>`});
+  $('stage').innerHTML=s+'</svg>';
+  document.querySelectorAll('#stage .dot').forEach((g,i)=>g.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${dots[i][0]}px,${dots[i][1]}px)`,opacity:1,offset:.85},{transform:`translate(${dots[i][0]}px,${dots[i][1]}px)`,opacity:0}],{duration:1000,fill:'forwards',easing:'ease-in-out'}));
+  document.querySelectorAll('#stage .late').forEach(g=>g.animate([{opacity:0},{opacity:0,offset:.9},{opacity:1}],{duration:1000}));
+  if(v>=0){const b=$('stage'),k=b.scrollWidth/850;b.scrollLeft=D.pos[N[v]][0]*k-b.clientWidth/2}
+  let h;
+  if(ph=='at'){const f=R.fi[v];h=`<b>AT(${N[v]}) = ${fmt(R.at[v])}</b>`+(f.length?`<p class="f">${f.length>1?'max( ':''}${f.map(([u,w])=>`${fmt(R.at[u])} + ${fmt(w)}`).join(' , ')}${f.length>1?' )':''}</p><p>${f.length>1?'取最晚到的前級：'+f.filter(([u,w])=>near(R.at[u]+w,R.at[v])).map(([u])=>N[u]).join('、')+'。':'只有一個前級 '+N[f[0][0]]+'。'}</p>`:'<p>起點沒有前級，訊號在時間 0 出發。</p>')}
+  else if(ph=='rt'){const f=R.fo[v];h=`<b>RT(${N[v]}) = ${fmt(R.rt[v])}</b>`+(f.length?`<p class="f">${f.length>1?'min( ':''}${f.map(([u,w])=>`${fmt(R.rt[u])} − ${fmt(w)}`).join(' , ')}${f.length>1?' )':''}</p><p>${f.length>1?'取要求最嚴的後級：'+f.filter(([u,w])=>near(R.rt[u]-w,R.rt[v])).map(([u])=>N[u]).join('、')+'。':'只有一個後級 '+N[f[0][0]]+'。'}</p>`:'<p>終點沒有後級，期限就是時脈週期。</p>')}
+  else h=`<b>Slack = RT − AT</b><p>${worst<-1e-9?'負值表示來不及。紅色粗邊是關鍵路徑，只有加快這條路徑才能改善最差的 slack。':'沒有負值，所有訊號都來得及。藍色粗邊是餘裕最小的路徑。'}</p>`;
+  $('say').innerHTML=h;
+  const ends=N.map((_,i)=>i).filter(i=>!R.fo[i].length),tns=ends.reduce((t,i)=>t+Math.min(0,R.sl[i]),0);
+  $('kpi').innerHTML=`<div>最晚抵達<strong>${fmt(Math.max(...R.at))}</strong></div><div>WNS<strong class="${worst<-1e-9?'bad':''}">${fmt(worst)}</strong></div><div>TNS<strong class="${tns<-1e-9?'bad':''}">${fmt(tns)}</strong></div>`;
+  $('pos').max=steps.length-1;$('pos').value=cur;$('prev').disabled=!cur;$('next').disabled=cur==steps.length-1;
+  $('phases').innerHTML=[['at','往前算 arrival',0],['rt','往後算 required',n],['sl','看 slack',2*n]].map(([k,l,i])=>`<button id="go-${k}" data-i="${i}" aria-pressed="${k==ph}">${l}</button>`).join('');
+}
+const go=(i,anim)=>{cur=Math.max(0,Math.min(steps.length-1,i));moving=!!anim&&!still.matches;draw()};
+const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='播放';$('say').setAttribute('aria-live','polite')};
+$('play').onclick=()=>{if(timer)return stop();$('play').textContent='暫停';$('say').setAttribute('aria-live','off');go(cur==steps.length-1?0:cur,true);timer=setInterval(()=>{go(cur+1,true);if(cur==steps.length-1)stop()},1900)};
+$('prev').onclick=()=>{stop();go(cur-1)};$('next').onclick=()=>{stop();go(cur+1,true)};$('pos').oninput=e=>{stop();go(+e.target.value)};
+$('phases').onclick=e=>{const b=e.target.closest('button');if(b){const id=b.id;stop();go(+b.dataset.i);$(id).focus()}};
+$('params').oninput=e=>{const k=e.target.id.slice(2),x=parseFloat(e.target.value);if(x>=0&&x<=99){val[k]=x;solve();moving=false;draw()}};
+solve();go(D.order.indexOf(N.indexOf('y')),true);
+}</script>
+<script>{
+// Setup / hold waveform: everything is drawn from the parameters in p.
+const F={{ff}},$=id=>document.getElementById(id),V=c=>`var(--${c})`,still=matchMedia('(prefers-reduced-motion:reduce)');
+const fmt=x=>String(+x.toFixed(2)).replace('-','−'),sign=x=>(x>1e-9?'+':'')+fmt(Math.abs(x)<1e-9?0:x);
+const base={T:F.period,max:F.logic[1],min:F.logic[0],ca:F.clk_a,cb:F.clk_b,su:F.setup,ho:F.hold,un:F.unc,N:1,H:0};
+const sliders=[['T','週期',2,8,.5],['max','最慢的邏輯延遲',0,8,.1],['min','最快的邏輯延遲',0,8,.1],['ca','時脈到 A',0,2,.1],['cb','時脈到 B',0,2,.1],
+  ['su','setup 時間',0,1,.1],['ho','hold 時間',0,1,.1],['un','uncertainty',0,.5,.1],['N','multicycle -setup',1,3,1],['H','multicycle -hold',0,2,1]];
+const presets=[['原本',{},'setup 通過，但 hold 違規：最快的資料太早到，B 還沒收完舊資料就被蓋掉。'],
+  ['最快路徑加 buffer',{min:.3},'hold 的修法：讓最快的路徑變慢，灰色左緣就移出禁區。最慢的路徑不受影響，所以 setup 不變。'],
+  ['週期加長',{T:7},'setup 的餘裕變多，hold 完全沒變，仍然違規。'],
+  ['邏輯太慢',{max:5,min:.3},'setup 違規：灰色右緣進入下一個邊緣的禁區。要讓最慢的路徑變快，或是加長週期。'],
+  ['-setup 2',{N:2,min:.3},'setup 檢查移到第 2 個週期，hold 檢查也跟著移了一個週期，所以冒出很大的 hold 違規。'],
+  ['-setup 2 加 -hold 1',{N:2,H:1,min:.3},'hold 檢查移回原來的邊緣，兩個檢查都通過。電路本身也要真的每兩個週期才送一次資料。']];
+let p={...base},active=0,m,now=1,raf=0;
+$('sh-presets').innerHTML=presets.map(([n],i)=>`<button data-i="${i}">${n}</button>`).join('');
+$('sh-params').innerHTML=sliders.map(([k,l,a,b,s])=>`<label>${l}<output id="sh-o-${k}"></output><input type="range" id="sh-${k}" min="${a}" max="${b}" step="${s}"></label>`).join('');
+
+function solve(){
+  const qe=p.ca+F.cq[0],ql=p.ca+F.cq[1],P=p.N*p.T,he=(p.N-1-p.H)*p.T;
+  const early=qe+p.min,late=ql+p.max,srt=P+p.cb-p.su-p.un,hrt=he+p.cb+p.ho+p.un;
+  m={qe,ql,P,he,early,late,srt,hrt,se:P+p.cb,hb:he+p.cb,ss:srt-late,hs:early-hrt};
+  m.end=Math.max(m.se+p.ho+p.un,late,hrt)+.9;
+  m.ev=[[0,'等待時脈'],[p.ca,'時脈到達 A，A 開始送出新資料'],[ql,'新資料離開 A，同時走最快和最慢的路徑'],[early,'最快的資料到 B，資料開始變化'+(early<hrt-1e-9?'：還在 hold 禁區內，違規':'：hold 禁區已經結束，通過')],
+    [hrt,'hold 禁區結束：資料在這之前不能變'],[late,'最慢的資料到 B，從現在起穩定'+(late>srt+1e-9?'：setup 禁區已經開始，違規':'：setup 禁區還沒開始，通過')],[srt,'setup 禁區開始：資料在這之前要穩定'],[m.se,'B 在這個時脈邊緣收下資料'],[m.end,'']].sort((a,b)=>a[0]-b[0]);
+  // Playback: every stretch between events gets half a second plus its share of 4 s, so short gaps stay visible.
+  m.seg=[];let t=0;for(let i=1;i<m.ev.length;i++){const a=m.ev[i-1][0],b=m.ev[i][0],d=b-a<1e-9?0:500+4000*(b-a)/m.end;m.seg.push([t,t+d,a,b]);t+=d}
+  m.dur=t;
+}
+const X=t=>112+t*760/m.end;
+const text=(x,y,s,c='ink',z=14,a='middle',w=700)=>`<text x="${x}" y="${y}" font-size="${z}" font-weight="${w}" text-anchor="${a}" fill="${V(c)}" stroke="${V('bg')}" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${s}</text>`;
+function clock(y,r){
+  let d=`M${X(0)} `,on=false,e=[];for(let k=-1;k*p.T+r<m.end;k++)e.push([k*p.T+r,true],[k*p.T+r+p.T/2,false]);
+  e.filter(([t])=>t<=0).forEach(([,v])=>on=v);d+=y+(on?0:32);
+  e.filter(([t])=>t>0&&t<m.end).forEach(([t,v])=>d+=`H${X(t)}V${y+(v?0:32)}`);
+  return`<path d="${d}H${X(m.end)}" fill="none" stroke="${V('ink')}" stroke-width="2"/>`;
+}
+function bus(y,a,b,names){ // value may change in [a,b] + k*P
+  let s='',cl=t=>Math.max(0,Math.min(m.end,t));
+  for(let k=-2;k<9;k++){
+    const x0=X(cl(b+k*m.P)),x1=X(cl(a+(k+1)*m.P)),g0=X(cl(a+k*m.P)),g1=X(cl(b+k*m.P));
+    if(g1>g0)s+=`<path d="M${g0} ${y}H${g1}V${y+32}H${g0}z" fill="${V('line')}" fill-opacity=".5" stroke="${V('mute')}"/>`+(g1-g0>110&&names?text((g0+g1)/2,y+21,'可能正在變化','ink',13):'');
+    if(x1>x0)s+=`<path d="M${x0} ${y}H${x1}V${y+32}H${x0}z" fill="${V('bg')}" stroke="${V('ink')}" stroke-width="1.6"/>`+(x1-x0>56&&names&&k<2?text((x0+x1)/2,y+21,k<0?'舊資料':k?'下一筆':'新資料','ink',13):'');
+  }
+  return s;
+}
+const zone=(t0,t1,c)=>`<rect x="${X(t0)}" y="244" width="${X(t1)-X(t0)}" height="110" fill="${V(c)}" fill-opacity=".3"/>`;
+function dim(a,b,y,s,c){
+  const x0=X(Math.min(a,b)),x1=X(Math.max(a,b)),right=x1<620;
+  return`<path d="M${x0} ${y-6}v12M${x1} ${y-6}v12M${x0} ${y}H${x1}" stroke="${V(c)}" stroke-width="2.5"/>`+text(right?x1+10:x0-10,y+5,s,c,15,right?'start':'end');
+}
+function render(){
+  solve();
+  const ff=(x,n)=>`<rect x="${x}" y="22" width="66" height="72" rx="4" fill="${V('soft')}" stroke="${V('ink')}" stroke-width="2"/><path d="M${x} 72l10 7l-10 7" fill="none" stroke="${V('ink')}" stroke-width="1.6"/>`+text(x+34,56,n,'ink',17);
+  const box=(x,y,c)=>`<rect x="${x}" y="${y}" width="34" height="20" rx="4" fill="${V('bg')}" stroke="${V(c)}" stroke-width="2"/>`;
+  const waves=clock(132,p.ca)+bus(184,m.qe,m.ql)+clock(250,p.cb)+bus(312,m.early,m.late,1);
+  $('sh-stage').innerHTML=`<svg viewBox="0 0 900 420" role="img" aria-label="正反器 A 到 B 的 setup 和 hold 波形" style="display:block;width:100%;min-width:720px">
+<defs><g id="sh-w">${waves}</g><clipPath id="sh-clip"><rect id="sh-cr" x="0" y="0" height="420"/></clipPath></defs>
+<path id="sh-fast" d="M246 40H654" fill="none" stroke="${V('fwd')}" stroke-width="2"/><path id="sh-slow" d="M246 40H270V84H630V40H654" fill="none" stroke="${V('bwd')}" stroke-width="2"/>
+${box(433,30,'fwd')+[310,371,433,495,556].map(x=>box(x,74,'bwd')).join('')+ff(180,'A')+ff(654,'B')}
+${text(450,20,`最快 ${fmt(p.min)}`,'fwd')+text(450,112,`最慢 ${fmt(p.max)}`,'bwd')}
+<circle id="sh-df" r="7" fill="${V('fwd')}"/><circle id="sh-ds" r="7" fill="${V('bwd')}"/>
+${[['A 的時脈',153],['A 的輸出 Q',205],['B 的時脈',271],['B 的資料 D',333]].map(([s,y])=>text(100,y,s,'ink',14,'end')).join('')}
+<use href="#sh-w" opacity=".16"/><use href="#sh-w" clip-path="url(#sh-clip)"/>${zone(m.srt,m.se,'bwd')+zone(m.hb,m.hrt,'fwd')}
+${[[m.se,'setup 檢查','bwd'],[m.hb,'hold 檢查','fwd']].map(([t,s,c])=>`<path d="M${X(t)} 244V354" stroke="${V(c)}" stroke-width="2" stroke-dasharray="5 3"/>`+text(X(t),238,`${s} ${fmt(t)}`,c,13)).join('')}
+<g id="sh-dh">${dim(m.early,m.hrt,374,`hold slack ${sign(m.hs)}`,'fwd')}</g><g id="sh-dsu">${dim(m.late,m.srt,400,`setup slack ${sign(m.ss)}`,'bwd')}</g>
+<path id="sh-now" d="M0 122V408" stroke="${V('ink')}" stroke-width="1.6"/></svg>`;
+  const term=(v,l,t,op='')=>`<span class="t" data-at="${t}">${op?`<i>${op}</i>`:''}<span><b>${v}</b><small>${l}</small></span></span>`;
+  const block=(id,h,c,a,r,av,rv,sl,eq,t)=>{$(id).innerHTML=`<h3 style="color:${V(c)}">${h}</h3><p class="lab2">資料抵達</p><div class="eq">${a}${term(fmt(av),'抵達',id=='sh-setup'?m.late:m.early,'=')}</div><p class="lab2">期限</p><div class="eq">${r}${term(fmt(rv),'期限',id=='sh-setup'?m.srt:m.hrt,'=')}</div><p class="res t" data-at="${t}">slack = ${eq} = <strong style="color:${V(sl<-1e-9?'bwd':'ink')}">${sign(sl)}</strong> ${sl<-1e-9?'違規':'通過'}</p>`};
+  const s=m.srt,h=m.hrt;
+  block('sh-setup','setup：怕太慢','bwd',term(fmt(p.ca),'時脈到 A',p.ca)+term(fmt(F.cq[1]),'正反器最慢',m.ql,'+')+term(fmt(p.max),'邏輯最慢',m.late,'+'),
+    term(p.N>1?`${p.N} × ${fmt(p.T)}`:fmt(p.T),p.N>1?`${p.N} 個週期`:'下一個邊緣',s)+term(fmt(p.cb),'時脈到 B',s,'+')+term(fmt(p.su),'setup 時間',s,'−')+term(fmt(p.un),'uncertainty',s,'−'),
+    m.late,s,m.ss,`${fmt(s)} − ${fmt(m.late)}`,Math.max(s,m.late));
+  block('sh-hold','hold：怕太快','fwd',term(fmt(p.ca),'時脈到 A',p.ca)+term(fmt(F.cq[0]),'正反器最快',m.qe,'+')+term(fmt(p.min),'邏輯最快',m.early,'+'),
+    term(fmt(m.he),m.he?'被 multicycle 移動':'同一個邊緣',h)+term(fmt(p.cb),'時脈到 B',h,'+')+term(fmt(p.ho),'hold 時間',h,'+')+term(fmt(p.un),'uncertainty',h,'+'),
+    m.early,h,m.hs,`${fmt(m.early)} − ${fmt(h)}`,Math.max(h,m.early));
+  sliders.forEach(([k])=>{$('sh-'+k).value=p[k];$('sh-o-'+k).textContent=fmt(p[k])});
+  document.querySelectorAll('#sh-presets button').forEach((b,i)=>b.setAttribute('aria-pressed',i==active));
+  $('sh-lesson').textContent=active<0?`自訂：setup ${m.ss<-1e-9?'違規':'通過'}，hold ${m.hs<-1e-9?'違規':'通過'}。`:presets[active][2];
+  seek(now);
+}
+function seek(f){ // f: 0..1 of the time axis
+  now=f;const t=f*m.end,x=X(t);
+  $('sh-cr').setAttribute('width',x);$('sh-now').setAttribute('transform',`translate(${x} 0)`);$('sh-now').style.opacity=f<1?1:0;
+  [['sh-df','sh-fast',m.qe,m.early],['sh-ds','sh-slow',m.ql,m.late]].forEach(([d,w,a,b])=>{const l=$(w),q=t<a?0:b-a<1e-9?1:Math.min(1,(t-a)/(b-a)),o=l.getPointAtLength(q*l.getTotalLength());$(d).setAttribute('cx',o.x);$(d).setAttribute('cy',o.y);$(d).style.opacity=t>=a&&f<1?1:0});
+  $('sh-dh').style.opacity=t>=Math.max(m.early,m.hrt)-1e-9?1:0;$('sh-dsu').style.opacity=t>=Math.max(m.late,m.srt)-1e-9?1:0;
+  document.querySelectorAll('#sh .t').forEach(e=>e.classList.toggle('off',t<+e.dataset.at-1e-9));
+  $('sh-say').textContent=f<1?`時間 ${fmt(t)}：${m.ev.filter(([e])=>e<=t+1e-9).pop()[1]}`:'';
+  $('sh-pos').value=Math.round(f*1000);
+  const b=$('sh-stage');if(f<1&&b.scrollWidth>b.clientWidth)b.scrollLeft=x*b.scrollWidth/900-b.clientWidth/2;
+}
+function stop(){cancelAnimationFrame(raf);clearTimeout(raf);raf=0;$('sh-play').textContent='播放'}
+$('sh-play').onclick=()=>{
+  if(raf)return stop();
+  $('sh-play').textContent='暫停';if(now>=1)seek(0);
+  if(still.matches){const next=()=>{const e=m.ev.find(([t])=>t>now*m.end+1e-6);if(!e)return stop();seek(Math.min(1,e[0]/m.end));raf=setTimeout(next,1600)};raf=setTimeout(next,600);return}
+  const c=now*m.end,g=m.seg.find(([,,a,b])=>b>a&&c>=a&&c<b)||m.seg[0],from=g[0]+(g[1]-g[0])*(c-g[2])/((g[3]-g[2])||1);let t0;
+  const tick=ts=>{t0??=ts;const e=from+ts-t0;if(e>=m.dur){seek(1);return stop()}const s=m.seg.find(([a,b])=>e>=a&&e<b);seek((s[2]+(s[3]-s[2])*(e-s[0])/(s[1]-s[0]))/m.end);raf=requestAnimationFrame(tick)};
+  raf=requestAnimationFrame(tick);
+};
+$('sh-pos').oninput=e=>{stop();seek(e.target.value/1000)};
+$('sh-presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;stop();active=+b.dataset.i;p={...base,...presets[active][1]};now=1;render()};
+$('sh-params').oninput=e=>{stop();const k=e.target.id.slice(3);p[k]=+e.target.value;active=-1;now=1;
+  if(k=='min')p.max=Math.max(p.max,p.min);if(k=='max')p.min=Math.min(p.min,p.max);if(k=='N')p.H=Math.min(p.H,p.N-1);if(k=='H')p.N=Math.max(p.N,p.H+1);render()};
+render();
+}</script>
+</body></html>

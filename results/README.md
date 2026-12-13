@@ -23,7 +23,7 @@ Figures (`figures/`, plan §12.1), each drawn from its own suite:
 
 The written analysis of all suites is [docs/report.md](../docs/report.md).
 
-Each suite has `*.csv` (one row per measured phase, schema in the top-level README),
+Each suite has `*.csv` (one row per measured phase, schema in docs/usage.md),
 `*.meta.json` (environment, config + SHA-256, gate results, failed points) and
 `*.graphs.jsonl` (per-graph fanout/fanin histograms). Regenerate a report with
 `python3 scripts/analyze_results.py results/<suite>_*.csv --out results/<suite>_report.md`.
