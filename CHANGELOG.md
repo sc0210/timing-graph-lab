@@ -62,6 +62,8 @@ are listed under **Changed**, because they break comparability with earlier resu
   computes the example, draws the figures and builds the page.
 - `docs/learning_notes.zh-TW.md`: mechanisms to study in OpenSTA and Tatum, with status and an
   experiment log, and common SDC commands explained on the example circuit.
+- Setup and hold as waveforms: two figures in the learning notes and an animated section with
+  live formulas in the interactive page.
 
 ### Fixed
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read

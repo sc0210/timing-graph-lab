@@ -262,7 +262,57 @@ SDC 不改變電路的延遲，它決定**從什麼時候開始算、什麼時�
 
 數字來自列舉範例電路的所有路徑，尚未用 OpenSTA 跑過。假設其他輸入和輸出的 delay 都是 0，正反器的 setup 時間是 0，時脈腳叫 `clk`。
 
-### C3 multicycle 的 setup 和 hold
+### C3 從波形看 setup 和 hold
+
+資料從正反器 A 送到正反器 B，兩者用同一個時脈。B 在時脈邊緣收資料，邊緣前後各有一段**禁區**，資料在裡面不能變：
+
+- **setup 時間：** 邊緣**之前**，資料要先穩定這麼久。
+- **hold 時間：** 邊緣**之後**，資料還要維持這麼久。
+
+![setup 和 hold 的波形](figures/netlist_to_sta/wave.svg)
+
+灰色是資料可能正在變化的時間，左緣由最快的路徑決定，右緣由最慢的路徑決定。STA 就是在檢查灰色有沒有碰到禁區：
+
+- **setup 檢查：** 右緣有沒有碰到**下一個**邊緣的禁區，怕太慢。
+- **hold 檢查：** 左緣有沒有碰到**同一個**邊緣的禁區，怕太快。
+
+STA 不會真的跑出波形。它只算灰色的左右兩緣，所以不需要測試訊號。
+
+| | setup | hold |
+|---|---|---|
+| 資料抵達 | A 的時脈延遲 + 正反器延遲（最大）+ 邏輯延遲（最大） | A 的時脈延遲 + 正反器延遲（最小）+ 邏輯延遲（最小） |
+| 期限 | 週期 + B 的時脈延遲 − setup 時間 − uncertainty | 0 + B 的時脈延遲 + hold 時間 + uncertainty |
+| slack | 期限 − 抵達 | 抵達 − 期限 |
+
+> 想自己拉動延遲、看波形和公式一起變，下載 [`netlist_to_sta.zh-TW.html`](netlist_to_sta.zh-TW.html) 用瀏覽器開啟，看「setup 與 hold」一節。
+
+圖中的數字：週期 5，時脈到 A 要 1.0、到 B 要 1.2，setup 和 hold 時間都是 0.2，uncertainty 0.1，正反器延遲 0.3–0.4，邏輯延遲 0.1–3.2。
+
+```text
+setup  抵達 = 1.0 + 0.4 + 3.2       = 4.6
+       期限 = 5 + 1.2 − 0.2 − 0.1   = 5.9
+       slack = 5.9 − 4.6            = +1.3   通過
+
+hold   抵達 = 1.0 + 0.3 + 0.1       = 1.4
+       期限 = 0 + 1.2 + 0.2 + 0.1   = 1.5
+       slack = 1.4 − 1.5            = −0.1   違規
+```
+
+這個 hold 違規的修法，是在最快的路徑上加 buffer，讓左緣往右移出禁區：
+
+![hold 違規與修正](figures/netlist_to_sta/wave_hold.svg)
+
+**從波形可以看出：**
+
+- **hold 和週期無關。** 送出和檢查是同一個邊緣，降低時脈頻率只會把下一個邊緣往右推，救得了 setup，救不了 hold。
+- **時脈晚到 B，對 setup 有利、對 hold 不利。** B 的禁區整個往右移，離灰色右緣更遠，離左緣更近。
+- **修法相反：** setup 違規要讓邏輯變快，hold 違規要讓最快的路徑變慢。
+
+> 這裡簡化了一件事：真實的 STA 會讓兩端的時脈延遲也分最早和最晚，各取最不利的值，再用 [B7](#b7-共同時脈路徑修正) 修正共同的部分。
+
+本專案只有 setup 的簡化版：setup 時間、正反器延遲和時脈延遲都當成 0。要算 hold 就是做 [B3](#b3-同時算最早與最晚)。
+
+### C4 multicycle 的 setup 和 hold
 
 `-setup 2` 把 setup 檢查移到第 2 個週期，**hold 檢查也會跟著往後移一個週期**，變成要求資料至少等到時間 5 才能改變。
 通常這不是你要的，所以會再加一行，把 hold 移回原處：
@@ -275,13 +325,15 @@ set_multicycle_path 1 -hold  -from [get_cells q1]
 ![multicycle 對 setup 和 hold 的影響](figures/netlist_to_sta/mcp_edges.svg)
 
 - **記法：** setup 放寬到 N 個週期，hold 就寫 N − 1。
+- **公式：** `-setup N`、`-hold H` 時，setup 的邊緣在 N × 週期，hold 的邊緣在 (N − 1 − H) × 週期，C3 公式的其他項都不變。
+  以 C3 的數字為例，只寫 `-setup 2` 時，setup slack 從 1.3 變成 6.3，hold slack 從 −0.1 變成 −5.1；加上 `-hold 1` 就回到 −0.1。
 - **不寫 `-setup` 或 `-hold`：** OpenSTA 當作 setup = N、hold = 0，所以 hold 一樣會移動。
 - **兩端時脈週期不同時：** `-end` 以接收端的週期計算，`-start` 以發射端計算。`-setup` 預設是 `-end`，`-hold` 預設是 `-start`。
 - **前提：** 電路本身要保證資料真的每 N 個週期才取一次，例如有 enable 控制。SDC 只是告訴工具，不會讓電路變成這樣。
 
 出處：OpenSTA `sdc/Sdc.tcl` 的 `set_multicycle_path`、`PathEndClkConstrainedMcp::checkMcpAdjustment()`。
 
-### C4 同一條路徑符合多個例外時
+### C5 同一條路徑符合多個例外時
 
 OpenSTA 先比種類，再比寫法有多明確（`sdc/ExceptionPath.cc`）：
 
@@ -290,7 +342,7 @@ OpenSTA 先比種類，再比寫法有多明確（`sdc/ExceptionPath.cc`）：
 
 所以一條寫得太寬的 `set_false_path`，會蓋掉後面仔細寫的 multicycle。其他工具的規則可能不同，要查手冊。
 
-### C5 檢查 SDC 有沒有寫對
+### C6 檢查 SDC 有沒有寫對
 
 以下是 OpenSTA 的指令：
 
@@ -303,7 +355,7 @@ OpenSTA 先比種類，再比寫法有多明確（`sdc/ExceptionPath.cc`）：
 
 看報告時先看**接收端的時脈邊緣是第幾個週期**，multicycle 有沒有生效一眼就知道。
 
-### C6 練習
+### C7 練習
 
 都從「週期 5、沒有其他限制」開始，先自己算再看答案。
 

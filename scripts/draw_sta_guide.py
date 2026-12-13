@@ -444,6 +444,96 @@ def fig_mcp_edges():
     return svg("mcp_edges", 640, 340, "setup 放寬到第 2 個週期時，hold 預設跟著移到第 1 個週期；加上 -hold 1 才移回原處", b)
 
 
+# Setup / hold example of docs/learning_notes.zh-TW.md: flip-flop A drives flip-flop B.
+FF = {"period": 5, "clk_a": 1.0, "clk_b": 1.2, "setup": 0.2, "hold": 0.2, "unc": 0.1, "cq": (0.3, 0.4), "logic": (0.1, 3.2)}
+
+
+def ff_times(extra_min=0.0):
+    """Earliest / latest data change at B for the launch at time 0, and both slacks."""
+    f = FF
+    early = round(f["clk_a"] + f["cq"][0] + f["logic"][0] + extra_min, 3)
+    late = round(f["clk_a"] + f["cq"][1] + f["logic"][1], 3)
+    setup_rt = round(f["period"] + f["clk_b"] - f["setup"] - f["unc"], 3)
+    hold_rt = round(f["clk_b"] + f["hold"] + f["unc"], 3)
+    return {"early": early, "late": late, "setup_rt": setup_rt, "hold_rt": hold_rt,
+            "setup_slack": round(setup_rt - late, 3), "hold_slack": round(early - hold_rt, 3)}
+
+
+def wave_clock(X, y, rise, t1, h=34):
+    """Clock with 50 % duty from time 0 to t1; rise is the first rising edge."""
+    half, d, t, high = FF["period"] / 2, f"M{X(0):.1f} {y+h}", rise, False
+    while t < t1:
+        d += f"H{X(t):.1f}V{y if not high else y+h}"
+        high, t = not high, t + half
+    return path(d + f"H{X(t1):.1f}", width=2)
+
+
+def wave_data(X, y, spans, h=34):
+    """spans: (from, to, label); label None = the value may be changing."""
+    b = []
+    for t0, t1, label in spans:
+        x0, x1 = X(t0), X(t1)
+        if label is None:
+            b.append(f'<rect x="{x0:.1f}" y="{y}" width="{x1-x0:.1f}" height="{h}" fill="{c("line")}" opacity=".45"/>')
+            b += [path(f"M{x0:.1f} {y}H{x1:.1f}M{x0:.1f} {y+h}H{x1:.1f}", "mute", 1.4)]
+            if x1 - x0 > 130:
+                b.append(text((x0 + x1) / 2, y + 22, "可能正在變化", 13, "ink"))
+        else:
+            b += [rect(round(x0, 1), y, round(x1 - x0, 1), h, "bg", "ink", 0), text((x0 + x1) / 2, y + 22, label, 13, weight=700)]
+    return b
+
+
+def window(X, edge, y, h):
+    """Forbidden zone around a capture edge: setup (red) before, hold (blue) after; both include uncertainty."""
+    s, k = X(edge - FF["setup"] - FF["unc"]), X(edge + FF["hold"] + FF["unc"])
+    e = X(edge)
+    return [f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" fill="{c(col)}" opacity=".28"/>'
+            for x, w, col in ((s, e - s, "bwd"), (e, k - e, "fwd"))] + [path(f"M{e:.1f} {y-6}V{y+h}", "ink", 1.6, dash="4 3")]
+
+
+def span(x0, x1, y, s, col, ty=None):
+    """Dimension line with end ticks and a label."""
+    return [path(f"M{x0:.1f} {y-6}V{y+6}M{x1:.1f} {y-6}V{y+6}M{x0:.1f} {y}H{x1:.1f}", col, 2),
+            text(round((x0 + x1) / 2, 1), ty or y + 22, s, 14, col, weight=700, halo=True)]
+
+
+def fig_wave():
+    f, r, T = FF, ff_times(), FF["period"]
+    X, end = (lambda t: 120 + 98 * t), 7.4
+    e1, e2 = f["clk_b"], f["clk_b"] + T
+    b = [text(104, y, s, 14, anchor="end", weight=700) for y, s in ((62, "A 的時脈"), (132, "B 的時脈"), (212, "B 的資料 D"))]
+    b += [wave_clock(X, 40, f["clk_a"], end), wave_clock(X, 110, f["clk_b"], end)]
+    b += wave_data(X, 190, [(0, r["early"], "舊資料"), (r["early"], r["late"], None), (r["late"], r["early"] + T, "新資料"),
+                            (r["early"] + T, end, None)])
+    b += window(X, e1, 104, 126) + window(X, e2, 104, 126)
+    b += [text(X(f["clk_a"]), 30, f"送出 {f['clk_a']:g}", 13, "mute"), text(X(f["clk_a"] + T) - 4, 30, f"{f['clk_a']+T:g}", 13, "mute"),
+          text(X(e1) + 8, 98, f"{e1:g}", 13, "mute", "start"), text(X(e2) + 8, 98, f"收下 {e2:g}", 13, "mute", "start")]
+    b += [text(X(r["early"]), 250, f"最早變 {r['early']:g}", 13, "fwd", weight=700), text(X(r["late"]), 250, f"最晚穩定 {r['late']:g}", 13, "bwd", weight=700)]
+    b += span(X(r["late"]), X(r["setup_rt"]), 276, f"setup slack +{r['setup_slack']:g}", "bwd")
+    b += [text(X(e1), 298, "這裡做 hold 檢查（放大見下圖）", 13, "fwd", weight=700)]
+    b += [rect(250, 322, 16, 16, "bwds", "bwd", 2), text(274, 335, "setup 禁區", 13, anchor="start"),
+          rect(390, 322, 16, 16, "fwds", "fwd", 2), text(414, 335, "hold 禁區", 13, anchor="start"),
+          text(520, 335, "資料在禁區內不能變（已含 uncertainty）", 13, "mute", "start")]
+    return svg("wave", 870, 352, "波形圖：資料在 B 的時脈邊緣前後不能變化", b)
+
+
+def fig_wave_hold():
+    """Zoom on the hold check: as is, and with 0.2 of buffer delay on the fastest path."""
+    X, t0, end, b = (lambda t: 190 + (t - 0.9) * 560), 0.9, 2.0, []
+    e = FF["clk_b"]
+    for i, (label, extra) in enumerate((("原本", 0.0), ("最快路徑加 0.2 的 buffer", 0.2))):
+        y, r = 60 + 150 * i, ff_times(extra)
+        sl, ok = r["hold_slack"], r["hold_slack"] >= 0
+        b += [text(176, y + 22, label, 14, anchor="end", weight=700)]
+        b += wave_data(X, y, [(t0, r["early"], "舊資料"), (r["early"], end, None)])
+        b += window(X, e, y - 14, 62)
+        b += span(X(min(r["early"], r["hold_rt"])), X(max(r["early"], r["hold_rt"])), y + 62, "", "fwd" if ok else "bwd")
+        b += [text(X(max(r["early"], r["hold_rt"])) + 12, y + 67, f"hold slack {sl:+g}，".replace("-", "−") + ("通過" if ok else "違規：還在禁區內就變了"),
+                   14, "fwd" if ok else "bwd", "start", 700)]
+    b += [text(X(e), 32, f"時脈邊緣 {e:g}", 13, "mute"), text(X(ff_times()["hold_rt"]), 32, f"禁區結束 {ff_times()['hold_rt']:g}", 13, "fwd")]
+    return svg("wave_hold", 830, 300, "放大 hold 檢查：資料要等 hold 禁區結束才能變", b)
+
+
 def figures():
     r = sta(EDGES)
     val = lambda key, tag, col: {n: [(f"{tag} {r[key][v]}", col)] for v, n in enumerate(NAMES)}
@@ -469,6 +559,8 @@ def figures():
         "inc_spread": fig_incremental("inc_spread", "n2>y", 2, "把 n2 到 y 的延遲從 3 改成 2：變化往兩邊傳開"),
         "parallel": fig_parallel(),
         "topk": fig_diversions(),
+        "wave": fig_wave(),
+        "wave_hold": fig_wave_hold(),
         "mcp": fig_mcp(),
         "mcp_edges": fig_mcp_edges(),
     }
@@ -477,7 +569,7 @@ def figures():
 def html(figs):
     page = (ROOT / "scripts/sta_guide_template.html").read_text(encoding="utf-8")
     data = {"names": NAMES, "edges": [e[:2] for e in EDGES], "pos": POS, "order": sta(EDGES)["order"]}
-    for name, s in {**figs, "data": json.dumps(data)}.items():
+    for name, s in {**figs, "data": json.dumps(data), "ff": json.dumps(FF)}.items():
         page = page.replace("{{" + name + "}}", s.strip())
     assert "{{" not in page, "unknown figure name in the template"
     return page
