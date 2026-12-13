@@ -131,7 +131,9 @@ def fig_speedup(S, out):
     for r, n in enumerate(rows):
         for c, topo in enumerate(topos):
             ax = axes[r][c]
-            ax.plot([1, tmax], [1, tmax], color=MUTED, linestyle=(0, (4, 3)), linewidth=1.2, zorder=1)
+            # y = x is a curve on a linear-x, log-y plot, so two end points are not enough.
+            ideal = range(1, tmax + 1)
+            ax.plot(ideal, ideal, color=MUTED, linestyle=(0, (4, 3)), linewidth=1.2, zorder=1)
             ax.axhline(1, color=MUTED, linewidth=0.8, zorder=1)
             base = [S.get((topo, n, f, "csr", ph, "pull", 1, 0.0, "")) for f in {k[2] for k in S if k[0] == topo}
                     for ph in ("arrival", "required")]
@@ -169,7 +171,7 @@ def fig_speedup(S, out):
             ax.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:g}×" if y >= 1 else f"1/{1 / y:.0f}×"))
             if topo != "chain":
                 ax.set_ylim(lo, tmax * 1.4)
-    axes[0][-1].annotate("ideal y = x", (tmax, tmax), xytext=(-4, -10), textcoords="offset points", ha="right",
+    axes[0][-1].annotate("ideal y = x", (tmax, tmax), xytext=(-4, -20), textcoords="offset points", ha="right",
                          fontsize=8, color=MUTED)
     # Legend in the bottom-right corner of the first non-chain panel of the last row (empty there).
     for ax in axes[-1]:
