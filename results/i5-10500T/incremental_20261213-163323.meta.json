@@ -1,0 +1,63 @@
+{
+  "config": {
+    "name": "incremental",
+    "description": "Experiment C: update ratio 0/1/5/10% (plan \u00a78C) plus 0.01% and 0.1% to locate the break-even point, x localized/distributed/critical x conservative/early-stop, vs Full Recompute.",
+    "repetitions": 10,
+    "warmup": 2,
+    "matrix": {
+      "topology": [
+        "layered",
+        "reconvergent",
+        "random"
+      ],
+      "nodes": [
+        100000
+      ],
+      "layers": [
+        100
+      ],
+      "fanout": [
+        4
+      ],
+      "seed": [
+        20261017,
+        20261018,
+        20261019
+      ],
+      "representation": "csr",
+      "algorithm": "incremental",
+      "update_ratio": "0,0.0001,0.001,0.01,0.05,0.10",
+      "update_dist": "localized,distributed,critical",
+      "inc_mode": "conservative,early_stop"
+    }
+  },
+  "config_path": "configs/incremental.json",
+  "config_sha256": "d0f64f32510f934f2e7bedafae301d17d94c619b987bf84a4d5950a97ca0b336",
+  "started": "20261213-163323",
+  "commit": "90308c374cbf",
+  "dirty": false,
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "compiler_version": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "cxx_flags": " -O3 -DNDEBUG",
+  "cpu": "Intel(R) Core(TM) i5-10500T CPU @ 2.30GHz",
+  "logical_cpus": 12,
+  "mem_total_bytes": 33370472448,
+  "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "kernel": "7.0.0-44-generic",
+  "cpu_governor": "powersave",
+  "loadavg_at_start": "1.91 1.68 1.16",
+  "env": {},
+  "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
+  "tbb_engines": "ON",
+  "tbb_source": "bundled",
+  "perf": false,
+  "gates": {
+    "A_B_release_tests": true,
+    "C_asan_ubsan": true,
+    "C_tsan": true
+  },
+  "finished": "20261213-163653",
+  "loadavg_at_end": "1.52 1.56 1.21",
+  "failed_points": []
+}

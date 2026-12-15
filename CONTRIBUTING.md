@@ -19,8 +19,8 @@ invest time.
 
 ## Development setup
 
-Requirements: Linux or macOS, CMake ≥ 3.20, a C++20 compiler (GCC 13, Clang 18 and
-AppleClang are tested in CI), Python ≥ 3.10 (standard library only; `matplotlib` optional
+Requirements: Linux (macOS is not tested in CI), CMake ≥ 3.20, a C++20 compiler (GCC 13 and
+Clang 18 are tested in CI), Python ≥ 3.10 (standard library only; `matplotlib` optional
 for plots). oneTBB is optional and comes as a submodule. `scripts/check_env.sh` checks all
 of this and offers to install what is missing.
 
@@ -82,7 +82,7 @@ TGL_BUILD_DIR=build-tsan source env.sh && tgl_build RelWithDebInfo && tgl_test
 2. CI must pass: GCC + Clang builds and tests, ASan/UBSan, TSan, fuzzing, format check, and the smoke suite.
 3. If the change affects performance, attach before/after `analyze_results.py` tables
    from the **same machine**, the config used, and the `.meta.json` environment.
-4. Update the docs (`README.md`, `docs/experiment_protocol.md`) when you change a CLI
+4. Update the docs (`docs/usage.md`, `docs/experiment_protocol.md`) when you change a CLI
    option, a CSV column or a timing boundary, and add a `CHANGELOG.md` entry.
 
 ## Contributing benchmark data

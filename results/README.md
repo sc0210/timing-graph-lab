@@ -1,5 +1,8 @@
 # Results
 
+Other machines: [Intel Core i5-10500T](i5-10500T/README.md) (6 cores, up to 12 threads).
+The rest of this page describes the cloud-VM pilot.
+
 Pilot run on 2026-10-17. Every suite passed Gates A–C (Release, ASan+UBSan and TSan
 `ctest`) before measuring. Every measured row was re-verified against the reference engine.
 
@@ -24,7 +27,7 @@ update (Exp. G), measured on an i5-10500T:
 
 The written analysis of all suites is [docs/report.md](../docs/report.md).
 
-Each suite has `*.csv` (one row per measured phase, schema in the top-level README),
+Each suite has `*.csv` (one row per measured phase, schema in docs/usage.md),
 `*.meta.json` (environment, config + SHA-256, gate results, failed points) and
 `*.graphs.jsonl` (per-graph fanout/fanin histograms). Regenerate a report with
 `python3 scripts/analyze_results.py results/<suite>_*.csv --out results/<suite>_report.md`.

@@ -24,5 +24,5 @@
 
 ## Documentation
 
-- [ ] `README.md` / `docs/experiment_protocol.md` updated for changed CLI options, CSV columns or timing boundaries
+- [ ] `docs/usage.md` / `docs/experiment_protocol.md` updated for changed CLI options, CSV columns or timing boundaries
 - [ ] `CHANGELOG.md` entry added
