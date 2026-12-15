@@ -1,0 +1,65 @@
+{
+  "config": {
+    "name": "parallel_incremental",
+    "description": "Experiment G: parallel_buckets vs serial level_buckets and vs the parallel full recompute, on csr and csr_level.",
+    "repetitions": 10,
+    "warmup": 2,
+    "matrix": {
+      "topology": [
+        "layered",
+        "reconvergent",
+        "random"
+      ],
+      "nodes": [
+        100000,
+        1000000
+      ],
+      "layers": [
+        100
+      ],
+      "fanout": [
+        4
+      ],
+      "seed": [
+        20261017,
+        20261018,
+        20261019
+      ],
+      "representation": "csr,csr_level",
+      "algorithm": "incremental",
+      "update_ratio": "0.0001,0.001,0.01",
+      "update_dist": "localized,distributed,critical",
+      "inc_mode": "level_buckets,parallel_buckets",
+      "threads": "2,4,6"
+    }
+  },
+  "config_path": "configs/parallel_incremental.json",
+  "config_sha256": "07eafa03a8ad6aa058db9d835734e7e932dfb7dccf97c756a8d652bb80e2164e",
+  "started": "20261213-234540",
+  "commit": "1da158b71f85",
+  "dirty": false,
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "compiler_version": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "cxx_flags": " -O3 -DNDEBUG",
+  "cpu": "Intel(R) Core(TM) i5-10500T CPU @ 2.30GHz",
+  "logical_cpus": 12,
+  "mem_total_bytes": 33370472448,
+  "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "kernel": "7.0.0-44-generic",
+  "cpu_governor": "powersave",
+  "loadavg_at_start": "4.94 6.26 4.60",
+  "env": {},
+  "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
+  "tbb_engines": "ON",
+  "tbb_source": "bundled",
+  "perf": false,
+  "gates": {
+    "A_B_release_tests": true,
+    "C_asan_ubsan": true,
+    "C_tsan": true
+  },
+  "finished": "20261214-005430",
+  "loadavg_at_end": "2.86 2.81 2.87",
+  "failed_points": []
+}
