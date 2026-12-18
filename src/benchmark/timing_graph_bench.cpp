@@ -5,11 +5,12 @@
 //   1. generate (or --input) the canonical edge list; structure checks (§5.3); stats
 //   2. reference timing with the independent reference engine (+ relaxation oracle on small graphs)
 //   3. per representation and repetition (after --warmup unmeasured ones):
+//        relabel   : csr_level only: CSR build + Kahn + renumbering, its extra preparation cost
 //        traversal : topo_kahn (+ topo_indegree), topo_dfs, bfs
 //        timing    : arrival (pull, push, pull over DFS order), required, slack
 //        parallel  : levelize, pool_start, arrival_par, required_par per thread count
 //        structure : edge_insert (List: append, CSR: rebuild)
-//   4. incremental (CSR): update ratio x distribution x mode, with full_recompute baseline
+//   4. incremental (CSR, and csr_level when selected): update ratio x distribution x mode, with full_recompute baseline
 //   Every timed result is compared with the reference; correctness_pass is written on the
 //   same row, and the exit code is 2 if any comparison failed (Gate D).
 #include <sys/resource.h>
@@ -38,6 +39,7 @@
 #include "graph/csr_graph.hpp"
 #include "graph/generators.hpp"
 #include "graph/graph_stats.hpp"
+#include "graph/relabel.hpp"
 #include "graph/traversal.hpp"
 #include "sta/arrival.hpp"
 #include "sta/compare.hpp"
@@ -103,15 +105,19 @@ void usage() {
   --input FILE           load a saved edge list instead of generating
   --dump-graph FILE      save the generated edge list (round-trip exact)
  experiment
-  --representation R     both | list | csr (comma list)                (both)
+  --representation R     both (= list,csr) | comma list of list,csr,csr_level (both)
+                         csr_level = CSR with nodes renumbered in level order
   --algorithm A          all | comma list of traversal,timing,parallel,structure,incremental (all)
   --threads LIST         thread counts for parallel phases             (1,2,4)
   --barrier LIST         parallel engines: spin,block (LevelPool barrier kinds),
+                         spin_merged,block_merged (no barrier between narrow levels),
                          tbb (level-parallel oneTBB), tbb_dag (dependency-driven
                          oneTBB, no levels); tbb* need a TBB build      (spin,block)
   --update-ratio LIST    incremental update ratios                     (0,0.01,0.05,0.10)
   --update-dist LIST     localized,distributed,critical                (all three)
-  --inc-mode LIST        conservative,early_stop                       (both)
+  --inc-mode LIST        conservative,early_stop,level_buckets,parallel_buckets
+                         (conservative,early_stop); parallel_buckets runs once per
+                         --threads value and adds a parallel full recompute
   --insert-ratio R       edges inserted in the structure phase, x|E|   (0.01)
   --source-arrival-spread X   a0 of each source uniform in [0, X]      (0)
   --period P             sink required time (default: max arrival)
@@ -133,6 +139,18 @@ std::vector<std::string> split(const std::string& s) {
   for (std::string item; std::getline(ss, item, ',');)
     if (!item.empty()) v.push_back(item);
   return v;
+}
+
+IncMode parse_inc_mode(const std::string& m) {
+  if (m == "conservative") return IncMode::Conservative;
+  if (m == "early_stop") return IncMode::EarlyStop;
+  if (m == "level_buckets") return IncMode::LevelBuckets;
+  if (m == "parallel_buckets") return IncMode::ParallelBuckets;
+  throw std::invalid_argument("unknown inc mode " + m);
+}
+
+bool is_level_pool(const std::string& barrier) {
+  return barrier == "spin" || barrier == "block" || barrier == "spin_merged" || barrier == "block_merged";
 }
 
 Options parse(int argc, char** argv) {
@@ -223,7 +241,7 @@ Options parse(int argc, char** argv) {
   }
   for (auto& r : o.reprs) {
     if (r == "adj") r = "list";
-    if (r != "list" && r != "csr") throw std::invalid_argument("unknown representation " + r);
+    if (r != "list" && r != "csr" && r != "csr_level") throw std::invalid_argument("unknown representation " + r);
   }
   for (auto& a : o.algorithms)
     if (a != "traversal" && a != "timing" && a != "parallel" && a != "structure" && a != "incremental")
@@ -231,8 +249,7 @@ Options parse(int argc, char** argv) {
   for (auto& d : o.update_dists)
     if (d != "localized" && d != "distributed" && d != "critical")
       throw std::invalid_argument("unknown update dist " + d);
-  for (auto& m : o.inc_modes)
-    if (m != "conservative" && m != "early_stop") throw std::invalid_argument("unknown inc mode " + m);
+  for (auto& m : o.inc_modes) parse_inc_mode(m);
   for (double r : o.update_ratios)
     if (r < 0 || r > 1) throw std::invalid_argument("update ratio must be in [0, 1]");
   for (int t : o.threads)
@@ -242,7 +259,7 @@ Options parse(int argc, char** argv) {
 #ifndef TGL_HAVE_TBB
       throw std::invalid_argument("--barrier " + b + " needs a build with oneTBB (cmake -DTGL_TBB=ON)");
 #endif
-    } else if (b != "spin" && b != "block") {
+    } else if (!is_level_pool(b)) {
       throw std::invalid_argument("unknown barrier " + b);
     }
   if (o.repetitions < 1 || o.warmup < 0) throw std::invalid_argument("need repetitions >= 1, warmup >= 0");
@@ -374,6 +391,8 @@ struct Context {
   const TimingState& ref;
   Report& rep;
   std::vector<NodeId> first_kahn_order;  // Kahn order of the first representation, for cross-checks
+  // csr_level only: original id of each node. el, c and ref above then use the new ids.
+  const std::vector<NodeId>* original_id = nullptr;
 };
 
 CompareResult ok() { return {}; }
@@ -381,17 +400,6 @@ CompareResult fail() {
   CompareResult r;
   r.pass = r.bitwise = false;
   return r;
-}
-
-template <class G>
-std::string repr_name();
-template <>
-std::string repr_name<AdjacencyList>() {
-  return "list";
-}
-template <>
-std::string repr_name<CsrGraph>() {
-  return "csr";
 }
 
 // New edges for the structure phase: random forward pairs in topological order (keeps a DAG).
@@ -409,11 +417,11 @@ std::vector<Edge> insertion_set(const EdgeList& el, const std::vector<NodeId>& o
 }
 
 template <class G>
-void bench_repr(Context& cx, int r) {
+void bench_repr(Context& cx, const std::string& name, int r) {
+  constexpr bool is_csr = std::is_same_v<G, CsrGraph>;
   const EdgeList& el = cx.el;
   const Options& o = cx.o;
   const TimingConstraints& c = cx.c;
-  const std::string name = repr_name<G>();
   const std::uint64_t m = el.num_edges();
   Report& rep = cx.rep;
 
@@ -423,13 +431,12 @@ void bench_repr(Context& cx, int r) {
   {
     Row row{.repr = name,
             .phase = "build",
-            .algorithm = name == "csr" ? "counting_sort" : "push_back",
+            .algorithm = is_csr ? "counting_sort" : "push_back",
             .rep = r,
             .time_ns = t_build,
             .work = m,
             .mem_bytes = g.memory_bytes()};
-    if constexpr (std::is_same_v<G, CsrGraph>)
-      row.notes = "update_index_bytes=" + std::to_string(g.update_index_bytes());
+    if constexpr (is_csr) row.notes = "update_index_bytes=" + std::to_string(g.update_index_bytes());
     rep.add(row);
   }
 
@@ -551,7 +558,8 @@ void bench_repr(Context& cx, int r) {
              .time_ns = t_sl,
              .work = el.num_nodes,
              .cmp = compare_values(s.slack, cx.ref.slack, o.tol),
-             .checksum = summarize(g, s).checksum});
+             // The checksum depends on node order: use original ids, so it is comparable across representations.
+             .checksum = summarize(g, cx.original_id ? relabel_state(s, *cx.original_id) : s).checksum});
   }
 
   if (o.has("parallel")) {
@@ -604,9 +612,9 @@ void bench_repr(Context& cx, int r) {
         TimingState p;
         p.resize(g.num_nodes());
         std::int64_t t_pool = 0, t_pat = 0, t_prt = 0;
-        if (bk == "spin" || bk == "block") {
+        if (is_level_pool(bk)) {
           Stopwatch sw_pool;
-          LevelPool pool(t, bk == "spin" ? BarrierKind::Spin : BarrierKind::Block);
+          LevelPool pool(t, bk.starts_with("spin") ? BarrierKind::Spin : BarrierKind::Block, bk.ends_with("_merged"));
           t_pool = sw_pool.elapsed_ns();
           Stopwatch sw_pat;
           propagate_arrival_parallel(g, levels, c, p.at, pool);
@@ -661,7 +669,7 @@ void bench_repr(Context& cx, int r) {
     }
     rep.add({.repr = name,
              .phase = "edge_insert",
-             .algorithm = name == "csr" ? "rebuild" : "append",
+             .algorithm = is_csr ? "rebuild" : "append",
              .rep = r,
              .updated_edges = extra.size(),
              .time_ns = t_ins,
@@ -729,14 +737,21 @@ UpdateSet make_update_set(const EdgeList& el, const Options& o, const TimingStat
   return u;
 }
 
-void bench_incremental(const EdgeList& el, const Options& o, const TimingConstraints& c, const TimingState& ref,
-                       Report& rep) {
+// `input` and `input_ref` select the update sets (by edge id, which relabeling keeps), so every
+// representation gets the same edits; cx holds the graph to time.
+void bench_incremental(const EdgeList& input, const TimingState& input_ref, const Context& cx,
+                       const std::string& repr) {
+  const EdgeList& el = cx.el;
+  const Options& o = cx.o;
+  const TimingConstraints& c = cx.c;
+  Report& rep = cx.rep;
   if (el.num_edges() == 0) return;
   CsrGraph g(el);
   IncrementalTimer timer(g, c);
+  const Levels levels = levelize(g, timer.topo_order());
   for (const auto& dist : o.update_dists)
     for (double ratio : o.update_ratios) {
-      const UpdateSet u = make_update_set(el, o, ref, dist, ratio);
+      const UpdateSet u = make_update_set(input, o, input_ref, dist, ratio);
       // Reference for the modified graph, computed once by the independent engine.
       EdgeList modified = el;
       for (auto [e, d] : u.changes) modified.edges[e].delay = d;
@@ -746,57 +761,90 @@ void bench_incremental(const EdgeList& el, const Options& o, const TimingConstra
       const AffectedRegion region = timer.affected_region();
 
       for (std::size_t mi = 0; mi < o.inc_modes.size(); ++mi) {
-        const IncMode mode = o.inc_modes[mi] == "conservative" ? IncMode::Conservative : IncMode::EarlyStop;
-        for (int it = 0; it < o.warmup + o.repetitions; ++it) {
-          rep.measured = it >= o.warmup;
-          const int r = it - o.warmup;
-          timer.reset(el);  // plan §9.3 item 4: same initial delays and timing state every repetition
-          Stopwatch sw;
-          for (auto [e, d] : u.changes) timer.set_edge_delay(e, d);
-          const IncrementalStats st = timer.update(mode);
-          const auto t_inc = sw.elapsed_ns();
-          const TimingState inc = timer.state();
-          CompareResult cmp = compare_timing(inc, mref, o.tol);
+        const IncMode mode = parse_inc_mode(o.inc_modes[mi]);
+        const bool parallel = mode == IncMode::ParallelBuckets;
+        for (int threads : parallel ? o.threads : std::vector<int>{1}) {
+          // Alive only while this thread count is measured: idle workers would disturb serial runs.
+          std::optional<LevelPool> pool;
+          if (parallel) pool.emplace(threads, BarrierKind::Spin, /*merge_narrow=*/true);
+          for (int it = 0; it < o.warmup + o.repetitions; ++it) {
+            rep.measured = it >= o.warmup;
+            const int r = it - o.warmup;
+            timer.reset(el);  // plan §9.3 item 4: same initial delays and timing state every repetition
+            Stopwatch sw;
+            for (auto [e, d] : u.changes) timer.set_edge_delay(e, d);
+            const IncrementalStats st = timer.update(mode, pool ? &*pool : nullptr);
+            const auto t_inc = sw.elapsed_ns();
+            const TimingState inc = timer.state();
+            CompareResult cmp = compare_timing(inc, mref, o.tol);
 
-          char notes[200];
-          std::snprintf(
-              notes, sizeof notes,
-              "affected_fwd=%llu;affected_bwd=%llu;at_changed=%llu;rt_changed=%llu;evals_fwd=%llu;evals_bwd=%llu",
-              (unsigned long long)region.fwd, (unsigned long long)region.bwd, (unsigned long long)st.at_changed,
-              (unsigned long long)st.rt_changed, (unsigned long long)st.forward_evals,
-              (unsigned long long)st.backward_evals);
-          rep.add({.repr = "csr",
-                   .phase = "incremental",
-                   .algorithm = o.inc_modes[mi],
-                   .rep = r,
-                   .update_ratio = ratio,
-                   .update_dist = dist,
-                   .update_seed = u.seed,
-                   .updated_edges = u.changes.size(),
-                   .affected_nodes = region.either,
-                   .changed_nodes = st.changed_nodes,
-                   .time_ns = t_inc,
-                   .work = st.forward_evals + st.backward_evals,
-                   .cmp = cmp,
-                   .notes = notes});
-
-          if (mi == 0) {
-            // Full Recompute baseline on the same modified delays (cached topological order).
-            Stopwatch swf;
-            timer.full_recompute();
-            const auto t_full = swf.elapsed_ns();
-            rep.add({.repr = "csr",
-                     .phase = "full_recompute",
-                     .algorithm = "pull",
+            char notes[200];
+            std::snprintf(
+                notes, sizeof notes,
+                "affected_fwd=%llu;affected_bwd=%llu;at_changed=%llu;rt_changed=%llu;evals_fwd=%llu;evals_bwd=%llu",
+                (unsigned long long)region.fwd, (unsigned long long)region.bwd, (unsigned long long)st.at_changed,
+                (unsigned long long)st.rt_changed, (unsigned long long)st.forward_evals,
+                (unsigned long long)st.backward_evals);
+            rep.add({.repr = repr,
+                     .phase = "incremental",
+                     .algorithm = o.inc_modes[mi],
+                     .threads = threads,
                      .rep = r,
                      .update_ratio = ratio,
                      .update_dist = dist,
                      .update_seed = u.seed,
                      .updated_edges = u.changes.size(),
-                     .affected_nodes = el.num_nodes,
-                     .time_ns = t_full,
-                     .work = 2 * el.num_edges(),
-                     .cmp = compare_timing(timer.state(), mref, o.tol)});
+                     .affected_nodes = region.either,
+                     .changed_nodes = st.changed_nodes,
+                     .time_ns = t_inc,
+                     .work = st.forward_evals + st.backward_evals,
+                     .cmp = cmp,
+                     .notes = notes});
+
+            if (parallel) {
+              // Parallel Full Recompute baseline: same pool, same modified delays, slack included.
+              TimingState p;
+              p.resize(el.num_nodes);
+              Stopwatch swp;
+              propagate_arrival_parallel(g, levels, c, p.at, *pool);
+              propagate_required_parallel(g, levels, c, p.rt, *pool);
+              pool->run_all([&](int id) {
+                const std::size_t n = el.num_nodes, b = n * id / threads, e = n * (id + 1) / threads;
+                for (std::size_t v = b; v < e; ++v) p.slack[v] = p.rt[v] - p.at[v];
+              });
+              const auto t_par = swp.elapsed_ns();
+              rep.add({.repr = repr,
+                       .phase = "full_recompute",
+                       .algorithm = "level_parallel_spin_merged",
+                       .threads = threads,
+                       .rep = r,
+                       .update_ratio = ratio,
+                       .update_dist = dist,
+                       .update_seed = u.seed,
+                       .updated_edges = u.changes.size(),
+                       .affected_nodes = el.num_nodes,
+                       .time_ns = t_par,
+                       .work = 2 * el.num_edges(),
+                       .cmp = compare_timing(p, mref, o.tol)});
+            }
+            if (mi == 0 && threads == (parallel ? o.threads.front() : 1)) {
+              // Full Recompute baseline on the same modified delays (cached topological order).
+              Stopwatch swf;
+              timer.full_recompute();
+              const auto t_full = swf.elapsed_ns();
+              rep.add({.repr = repr,
+                       .phase = "full_recompute",
+                       .algorithm = "pull",
+                       .rep = r,
+                       .update_ratio = ratio,
+                       .update_dist = dist,
+                       .update_seed = u.seed,
+                       .updated_edges = u.changes.size(),
+                       .affected_nodes = el.num_nodes,
+                       .time_ns = t_full,
+                       .work = 2 * el.num_edges(),
+                       .cmp = compare_timing(timer.state(), mref, o.tol)});
+            }
           }
         }
       }
@@ -885,21 +933,45 @@ int main(int argc, char** argv) {
 
     // 3. representations (warm-up repetitions are run but not recorded)
     Context cx{el, o, c, *ref, rep, {}};
+    const bool use_level = std::find(o.reprs.begin(), o.reprs.end(), "csr_level") != o.reprs.end();
+    const std::vector<NodeId> level_order = use_level ? kahn_topo_sort(CsrGraph(el)).order : std::vector<NodeId>{};
+    const Relabeling level = use_level ? relabel_by_order(el, level_order) : Relabeling{};
+    const TimingConstraints level_c = use_level ? relabel_constraints(c, level.new_id) : c;
+    const TimingState level_ref = use_level ? relabel_state(*ref, level.new_id) : TimingState{};
+    Context level_cx{level.el, o, level_c, level_ref, rep, {}, &level_order};
     const bool per_repr = o.has("traversal") || o.has("timing") || o.has("parallel") || o.has("structure");
     for (const auto& name : o.reprs) {
       if (!per_repr) break;
       for (int it = 0; it < o.warmup + o.repetitions; ++it) {
         rep.measured = it >= o.warmup;
-        if (name == "list")
-          bench_repr<AdjacencyList>(cx, it - o.warmup);
-        else
-          bench_repr<CsrGraph>(cx, it - o.warmup);
+        const int r = it - o.warmup;
+        if (name == "list") {
+          bench_repr<AdjacencyList>(cx, name, r);
+        } else if (name == "csr") {
+          bench_repr<CsrGraph>(cx, name, r);
+        } else {
+          Stopwatch sw;
+          const Relabeling again = relabel_by_order(el, kahn_topo_sort(CsrGraph(el)).order);
+          const auto t = sw.elapsed_ns();
+          rep.add({.repr = name,
+                   .phase = "relabel",
+                   .algorithm = "level_order",
+                   .rep = r,
+                   .time_ns = t,
+                   .work = el.num_edges(),
+                   .mem_bytes = again.el.memory_bytes() + again.new_id.capacity() * sizeof(NodeId),
+                   .cmp = again.new_id == level.new_id ? ok() : fail()});
+          bench_repr<CsrGraph>(level_cx, name, r);
+        }
       }
       rep.measured = true;
     }
 
     // 4. incremental
-    if (o.has("incremental")) bench_incremental(el, o, c, *ref, rep);
+    if (o.has("incremental")) {
+      bench_incremental(el, *ref, cx, "csr");
+      if (use_level) bench_incremental(el, *ref, level_cx, "csr_level");
+    }
 
     rep.write();
     std::size_t failed = 0;

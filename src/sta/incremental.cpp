@@ -1,7 +1,9 @@
 #include "sta/incremental.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <stdexcept>
+#include <utility>
 
 namespace tgl {
 
@@ -16,6 +18,13 @@ IncrementalTimer::IncrementalTimer(CsrGraph& g, TimingConstraints c)
   if (!topo.is_dag) throw std::invalid_argument("IncrementalTimer requires a DAG");
   order_ = std::move(topo.order);
   for (std::uint32_t i = 0; i < order_.size(); ++i) rank_[order_[i]] = i;
+  Levels levels = levelize(g_, order_);
+  level_.resize(g_.num_nodes());
+  for (std::size_t k = 0; k < levels.num_levels(); ++k)
+    for (NodeId v : levels.level(k)) level_[v] = static_cast<std::uint32_t>(k);
+  bucket_size_.assign(levels.num_levels(), 0);
+  level_offset_ = std::move(levels.offsets);
+  bucket_.resize(g_.num_nodes());
   full_recompute();
 }
 
@@ -76,52 +85,136 @@ AffectedRegion IncrementalTimer::affected_region() {
   return r;
 }
 
-void IncrementalTimer::mark_changed(NodeId v, IncrementalStats& st) {
+void IncrementalTimer::mark_changed(NodeId v, Worker& w) {
   if (!changed_[v]) {
     changed_[v] = 1;
-    changed_list_.push_back(v);
-    ++st.changed_nodes;
+    w.changed.push_back(v);
+    ++w.st.changed_nodes;
   }
 }
 
-bool IncrementalTimer::set_at(NodeId v, Delay nv, IncrementalStats& st) {
-  ++st.forward_evals;
+bool IncrementalTimer::set_at(NodeId v, Delay nv, Worker& w) {
+  ++w.st.forward_evals;
   if (nv == s_.at[v]) return false;
   s_.at[v] = nv;
   s_.slack[v] = s_.rt[v] - nv;
-  ++st.at_changed;
-  mark_changed(v, st);
+  ++w.st.at_changed;
+  mark_changed(v, w);
   return true;
 }
 
-bool IncrementalTimer::set_rt(NodeId v, Delay nv, IncrementalStats& st) {
-  ++st.backward_evals;
+bool IncrementalTimer::set_rt(NodeId v, Delay nv, Worker& w) {
+  ++w.st.backward_evals;
   if (nv == s_.rt[v]) return false;
   s_.rt[v] = nv;
   s_.slack[v] = nv - s_.at[v];
-  ++st.rt_changed;
-  mark_changed(v, st);
+  ++w.st.rt_changed;
+  mark_changed(v, w);
   return true;
 }
 
-IncrementalStats IncrementalTimer::update(IncMode mode) {
-  IncrementalStats st;
-  st.updated_edges = pending_edges_;
+bool IncrementalTimer::evaluate(bool forward, NodeId v, Worker& w) {
+  return forward ? set_at(v, eval_arrival(g_, s_.at, c_, v), w) : set_rt(v, eval_required(g_, s_.rt, c_, v), w);
+}
+
+// One thread's share of a bucket. `nodes` are disjoint between threads and all on one level, so
+// values, slack and changed_ are written by one thread each and read only at later levels, after
+// the pool's barrier. Dependents may be shared: the first thread to set the flag queues the node.
+void IncrementalTimer::evaluate_shared(bool forward, std::span<const NodeId> nodes, Worker& w) {
+  // Queue nodes in batches per level: one atomic add on the bucket size for up to kBatch nodes.
+  constexpr std::uint32_t kBatch = 64;
+  NodeId batch[kBatch];
+  std::uint32_t used = 0, batch_level = 0;
+  auto flush = [&] {
+    if (used == 0) return;
+    const std::uint32_t at = std::atomic_ref(bucket_size_[batch_level]).fetch_add(used, std::memory_order_relaxed);
+    std::copy_n(batch, used, bucket_.begin() + level_offset_[batch_level] + at);
+    w.queued += used;
+    used = 0;
+  };
+  for (NodeId v : nodes) {
+    std::atomic_ref(in_queue_[v]).store(0, std::memory_order_relaxed);
+    if (!evaluate(forward, v, w)) continue;
+    for (const Arc& a : forward ? g_.fanout(v) : g_.fanin(v)) {
+      std::atomic_ref flag(in_queue_[a.node]);
+      // The plain load first: most dependents of a wide change are already queued.
+      if (flag.load(std::memory_order_relaxed) || flag.exchange(1, std::memory_order_relaxed)) continue;
+      if (level_[a.node] != batch_level || used == kBatch) {
+        flush();
+        batch_level = level_[a.node];
+      }
+      batch[used++] = a.node;
+    }
+  }
+  flush();
+}
+
+void IncrementalTimer::propagate_buckets(bool forward, LevelPool* pool) {
+  const std::vector<NodeId>& seeds = forward ? seeds_fwd_ : seeds_bwd_;
+  if (seeds.empty()) return;
+  std::size_t queued = 0;
+  auto schedule = [&](NodeId v) {
+    if (in_queue_[v]) return;
+    in_queue_[v] = 1;
+    const std::uint32_t k = level_[v];
+    bucket_[level_offset_[k] + bucket_size_[k]++] = v;
+    ++queued;
+  };
+  std::uint32_t k = level_[seeds.front()];
+  for (NodeId v : seeds) {
+    schedule(v);
+    k = forward ? std::min(k, level_[v]) : std::max(k, level_[v]);
+  }
+  const std::size_t threads = pool ? static_cast<std::size_t>(pool->size()) : 1;
+  // Evaluating level k only schedules nodes at later levels, so its bucket is final when visited.
+  for (; queued > 0; forward ? ++k : --k) {
+    const std::span<const NodeId> nodes(bucket_.data() + level_offset_[k], bucket_size_[k]);
+    const std::size_t parts = std::min(threads, (nodes.size() + grain_ - 1) / grain_);
+    if (parts > 1) {
+      pool->run_all([&](int id) {
+        const auto i = static_cast<std::size_t>(id);
+        if (i >= parts) return;
+        const std::size_t b = nodes.size() * i / parts, e = nodes.size() * (i + 1) / parts;
+        evaluate_shared(forward, nodes.subspan(b, e - b), workers_[i]);
+      });
+      for (std::size_t i = 0; i < parts; ++i) queued += std::exchange(workers_[i].queued, 0);
+    } else {
+      for (NodeId v : nodes) {
+        in_queue_[v] = 0;
+        if (evaluate(forward, v, workers_[0]))
+          for (const Arc& a : forward ? g_.fanout(v) : g_.fanin(v)) schedule(a.node);
+      }
+    }
+    queued -= nodes.size();
+    bucket_size_[k] = 0;
+  }
+}
+
+IncrementalStats IncrementalTimer::update(IncMode mode, LevelPool* pool) {
+  if (mode == IncMode::ParallelBuckets && !pool) throw std::invalid_argument("ParallelBuckets needs a LevelPool");
+  if (mode == IncMode::ParallelBuckets && workers_.size() < static_cast<std::size_t>(pool->size()))
+    workers_.resize(static_cast<std::size_t>(pool->size()));
+  Worker& w = workers_[0];
+  w.st.updated_edges = pending_edges_;
   // AT and RT do not depend on each other, so the two passes are independent.
   if (mode == IncMode::Conservative) {
     std::vector<NodeId> region;
     auto by_rank = [this](NodeId a, NodeId b) { return rank_[a] < rank_[b]; };
     collect_cone(seeds_fwd_, true, region);
-    st.affected_fwd = region.size();
+    w.st.affected_fwd = region.size();
     for (NodeId v : region) mark_[v] = 0;
     std::sort(region.begin(), region.end(), by_rank);
-    for (NodeId v : region) set_at(v, eval_arrival(g_, s_.at, c_, v), st);
+    for (NodeId v : region) evaluate(true, v, w);
 
     collect_cone(seeds_bwd_, false, region);
-    st.affected_bwd = region.size();
+    w.st.affected_bwd = region.size();
     for (NodeId v : region) mark_[v] = 0;
     std::sort(region.begin(), region.end(), [&](NodeId a, NodeId b) { return by_rank(b, a); });
-    for (NodeId v : region) set_rt(v, eval_required(g_, s_.rt, c_, v), st);
+    for (NodeId v : region) evaluate(false, v, w);
+  } else if (mode == IncMode::LevelBuckets || mode == IncMode::ParallelBuckets) {
+    LevelPool* p = mode == IncMode::ParallelBuckets ? pool : nullptr;
+    propagate_buckets(true, p);
+    propagate_buckets(false, p);
   } else {
     std::priority_queue<std::uint32_t, std::vector<std::uint32_t>, std::greater<>> fwd;  // min rank first
     for (NodeId v : seeds_fwd_)
@@ -130,7 +223,7 @@ IncrementalStats IncrementalTimer::update(IncMode mode) {
       const NodeId v = order_[fwd.top()];
       fwd.pop();
       in_queue_[v] = 0;
-      if (set_at(v, eval_arrival(g_, s_.at, c_, v), st))
+      if (evaluate(true, v, w))
         for (const Arc& a : g_.fanout(v))
           if (!in_queue_[a.node]) in_queue_[a.node] = 1, fwd.push(rank_[a.node]);
     }
@@ -141,13 +234,25 @@ IncrementalStats IncrementalTimer::update(IncMode mode) {
       const NodeId v = order_[bwd.top()];
       bwd.pop();
       in_queue_[v] = 0;
-      if (set_rt(v, eval_required(g_, s_.rt, c_, v), st))
+      if (evaluate(false, v, w))
         for (const Arc& a : g_.fanin(v))
           if (!in_queue_[a.node]) in_queue_[a.node] = 1, bwd.push(rank_[a.node]);
     }
   }
-  for (NodeId v : changed_list_) changed_[v] = 0;
-  changed_list_.clear();
+  IncrementalStats st;
+  for (Worker& x : workers_) {
+    for (NodeId v : x.changed) changed_[v] = 0;
+    x.changed.clear();
+    st.updated_edges += x.st.updated_edges;
+    st.affected_fwd += x.st.affected_fwd;
+    st.affected_bwd += x.st.affected_bwd;
+    st.forward_evals += x.st.forward_evals;
+    st.backward_evals += x.st.backward_evals;
+    st.at_changed += x.st.at_changed;
+    st.rt_changed += x.st.rt_changed;
+    st.changed_nodes += x.st.changed_nodes;
+    x.st = {};
+  }
   seeds_fwd_.clear();
   seeds_bwd_.clear();
   pending_edges_ = 0;

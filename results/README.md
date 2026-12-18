@@ -21,6 +21,10 @@ Figures (`figures/`, plan §12.1), each drawn from its own suite:
 | [fig2_parallel_speedup.png](figures/fig2_parallel_speedup.png) | parallel | `plot_results.py results/parallel_*.csv --only fig2` |
 | [fig3_incremental_speedup.png](figures/fig3_incremental_speedup.png) | incremental | `plot_results.py results/incremental_*.csv --only fig3` |
 
+Level-order layout, level buckets, merged narrow levels (Exp. F) and the parallel incremental
+update (Exp. G), measured on an i5-10500T:
+[i5-10500T-level-order/](i5-10500T-level-order/README.md).
+
 The written analysis of all suites is [docs/report.md](../docs/report.md).
 
 Each suite has `*.csv` (one row per measured phase, schema in docs/usage.md),

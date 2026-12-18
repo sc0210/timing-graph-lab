@@ -163,11 +163,13 @@ TEST(incremental_storm_on_dense_graph) {
   for (NodeId i = 0; i < 300; ++i)
     for (NodeId j = i + 1; j < 300; ++j)
       if (rng.unit() < 0.2) el.edges.push_back({i, j, 1 + 9 * rng.unit()});
-  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop}) {
+  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets, IncMode::ParallelBuckets}) {
     EdgeList cur = el;
     CsrGraph g(cur);
     const TimingConstraints c{.default_required = 200};
     IncrementalTimer t(g, c);
+    LevelPool pool(3);
+    t.set_parallel_grain(2);
     for (int batch = 0; batch < 50; ++batch) {
       for (int k = 0; k < 60; ++k) {
         const auto e = static_cast<EdgeId>(rng.uniform(0, cur.num_edges() - 1));
@@ -175,7 +177,7 @@ TEST(incremental_storm_on_dense_graph) {
         cur.edges[e].delay = d;
         t.set_edge_delay(e, d);
       }
-      t.update(mode);
+      t.update(mode, &pool);
       CHECK(matches(t.state(), *oracle::reference_engine(cur, c)));
     }
   }

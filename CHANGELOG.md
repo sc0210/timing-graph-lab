@@ -54,6 +54,22 @@ are listed under **Changed**, because they break comparability with earlier resu
   TBB, then the submodule. TSan builds use the submodule compiled with `-fsanitize=thread`,
   so the TBB engines are now race-checked in CI. `check_env.sh` reports the submodule and
   offers `git submodule update --init` for a missing TBB; `.meta.json` records `tbb_source`.
+- `.github/workflows/macos.yml`: README quick start on macOS 14 and 15 (with oneTBB installed
+  by `check_env.sh --yes`, and without TBB), zsh/bash `env.sh`, and an ASan/UBSan job.
+- `--representation csr_level` (`include/graph/relabel.hpp`): CSR with nodes renumbered in
+  level order, so propagation walks memory almost sequentially. Its preparation cost is the
+  new `relabel` phase. Edge ids do not change.
+- `--inc-mode parallel_buckets` (`IncMode::ParallelBuckets`, `LevelPool::run_all`): level buckets split
+  between threads, with a parallel full recompute as baseline, `configs/parallel_incremental.json`
+  and an "Experiment G" table in `analyze_results.py`.
+- `--inc-mode level_buckets` (`IncMode::LevelBuckets`): early-stop incremental update with one
+  bucket per level instead of a priority queue. Evaluates the same nodes as `early_stop`.
+  Traces accept `update level_buckets`.
+- `--barrier spin_merged,block_merged`: `LevelPool` runs consecutive narrow levels on one
+  thread without a barrier between them. `spin` and `block` are unchanged.
+- `configs/layout.json`, `configs/layout_incremental.json`, `configs/layout_ordered.json`,
+  `configs/narrow_levels.json`, and an
+  "Experiment F" section in `analyze_results.py` when `csr_level` rows are present.
 - Results from an Intel Core i5-10500T in `results/i5-10500T/`, with
   `configs/parallel_6core.json` (1/2/4/6 threads) and `configs/parallel_smt.json`
   (6 vs 12 threads).

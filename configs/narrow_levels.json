@@ -1,0 +1,28 @@
+{
+  "name": "narrow_levels",
+  "description": "Experiment D on graphs whose levels are too narrow to split: 50 nodes per level (layered, reconvergent) and one (chain, spin only: a blocking barrier per level costs seconds). Compares one barrier per level with merged narrow levels.",
+  "repetitions": 10,
+  "warmup": 2,
+  "matrices": [
+    {
+      "topology": ["layered", "reconvergent"],
+      "nodes": [100000],
+      "layers": [2000],
+      "fanout": [4],
+      "seed": [20261017, 20261018, 20261019],
+      "representation": "csr",
+      "algorithm": "timing,parallel",
+      "threads": "1,2,4,6",
+      "barrier": "spin,block,spin_merged,block_merged"
+    },
+    {
+      "topology": ["chain"],
+      "nodes": [100000],
+      "seed": [20261017, 20261018, 20261019],
+      "representation": "csr",
+      "algorithm": "timing,parallel",
+      "threads": "1,2,4,6",
+      "barrier": "spin,spin_merged"
+    }
+  ]
+}

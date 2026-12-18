@@ -8,6 +8,11 @@
 // also orders all writes of level k before any read in level k+1 (no data race).
 // Levels smaller than kGrain * threads use fewer workers, but every worker still
 // passes every barrier, so per-level synchronization cost is part of the measurement.
+// With merge_narrow, a run of consecutive levels too narrow to split (<= kGrain nodes) is
+// evaluated by the calling thread with a single barrier after the run instead of one per level.
+//
+// run_all() is the second entry point: every thread calls fn(id) once, for work whose size is
+// not known in advance (the buckets of a parallel incremental update).
 //
 // Barrier kinds (an experimental variable for plan Experiment D):
 //   Block - std::barrier; waiting threads may sleep in the kernel (futex): cheap on CPU,
@@ -58,8 +63,8 @@ class LevelPool {
  public:
   static constexpr std::size_t kGrain = 256;  // minimum nodes per worker slice
 
-  explicit LevelPool(int threads, BarrierKind kind = BarrierKind::Spin)
-      : n_(threads < 1 ? 1 : threads), kind_(kind), block_(n_), spin_(n_) {
+  explicit LevelPool(int threads, BarrierKind kind = BarrierKind::Spin, bool merge_narrow = false)
+      : n_(threads < 1 ? 1 : threads), kind_(kind), merge_narrow_(merge_narrow), block_(n_), spin_(n_) {
     for (int id = 1; id < n_; ++id) workers_.emplace_back([this, id] { worker_loop(id); });
   }
   ~LevelPool() {
@@ -88,12 +93,27 @@ class LevelPool {
     work(0);
   }
 
+  // Calls fn(id) once on every thread, id in [0, size()), and returns when all are done.
+  void run_all(const std::function<void(int)>& fn) {
+    if (n_ == 1) return fn(0);
+    task_ = &fn;
+    wait();  // publish the job
+    fn(0);
+    wait();           // all threads are done with fn
+    task_ = nullptr;  // workers read it only after the next publishing wait()
+  }
+
  private:
   void worker_loop(int id) {
     for (;;) {
       wait();
       if (stop_) return;
-      work(id);
+      if (task_) {
+        (*task_)(id);
+        wait();
+      } else {
+        work(id);
+      }
     }
   }
 
@@ -105,13 +125,18 @@ class LevelPool {
     const bool reverse = reverse_;
     const auto& fn = fn_;
     const std::size_t nl = L.num_levels();
-    for (std::size_t i = 0; i < nl; ++i) {
-      auto lv = L.level(reverse ? nl - 1 - i : i);
+    auto level_at = [&](std::size_t i) { return L.level(reverse ? nl - 1 - i : i); };
+    for (std::size_t i = 0; i < nl;) {
+      auto lv = level_at(i++);
       const std::size_t parts = std::min<std::size_t>(n_, (lv.size() + kGrain - 1) / kGrain);
       if (static_cast<std::size_t>(id) < parts) {
         const std::size_t b = lv.size() * id / parts, e = lv.size() * (id + 1) / parts;
         fn(lv.subspan(b, e - b));
       }
+      // Every worker skips the same levels, so all of them pass the same number of barriers.
+      if (merge_narrow_ && parts <= 1)
+        for (; i < nl && level_at(i).size() <= kGrain; ++i)
+          if (id == 0) fn(level_at(i));
       if (n_ > 1) wait();
     }
   }
@@ -125,12 +150,14 @@ class LevelPool {
 
   int n_;
   BarrierKind kind_;
+  bool merge_narrow_;
   std::barrier<> block_;
   SpinBarrier spin_;
   std::vector<std::thread> workers_;
   const Levels* levels_ = nullptr;
   bool reverse_ = false;
   std::function<void(std::span<const NodeId>)> fn_;
+  const std::function<void(int)>* task_ = nullptr;  // set during run_all()
   bool stop_ = false;
 };
 

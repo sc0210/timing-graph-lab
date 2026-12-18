@@ -180,8 +180,10 @@ class Replayer {
       if (w.size() == 2) {
         if (w[1] == "conservative")
           mode = IncMode::Conservative;
+        else if (w[1] == "level_buckets")
+          mode = IncMode::LevelBuckets;
         else if (w[1] != "early_stop")
-          return fail("update mode must be early_stop or conservative"), false;
+          return fail("update mode must be early_stop, level_buckets or conservative"), false;
       }
       last_ = timer_->update(mode);
       applied_ = el_;

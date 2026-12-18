@@ -4,15 +4,18 @@
 // new testbench automatically covers every engine.
 //
 // Variants: Adjacency List and CSR (pull over Kahn order), CSR over DFS order, push arrival,
-// LevelPool with spin and blocking barriers, the oneTBB engines when compiled in, and the
-// incremental timer (conservative and early-stop) after a reset.
+// LevelPool with spin and blocking barriers, with and without merging of narrow levels, the
+// oneTBB engines when compiled in, CSR renumbered in level order, and the incremental timer's
+// initial full timing.
 #include <memory>
 #include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include "graph/adjacency_list.hpp"
 #include "graph/csr_graph.hpp"
+#include "graph/relabel.hpp"
 #include "graph/traversal.hpp"
 #include "sta/arrival.hpp"
 #include "sta/compare.hpp"
@@ -30,6 +33,8 @@ namespace tgl::test {
 struct EnginePools {
   LevelPool spin{2, BarrierKind::Spin};
   LevelPool block{3, BarrierKind::Block};
+  LevelPool spin_merged{3, BarrierKind::Spin, /*merge_narrow=*/true};
+  LevelPool block_merged{2, BarrierKind::Block, /*merge_narrow=*/true};
 #ifdef TGL_HAVE_TBB
   TbbPool tbb{2};
 #endif
@@ -82,15 +87,26 @@ inline std::string check_all_engines(const EdgeList& el, const TimingConstraints
     propagate_arrival_push(list, kahn.order, c, s.at);
     if (auto e = check("list/push", s); !e.empty()) return e;
   }
+  {
+    const Relabeling r = relabel_by_order(el, kahn.order);
+    const CsrGraph g(r.el);
+    TimingState s;
+    run_full_sta(g, kahn_topo_sort(g).order, relabel_constraints(c, r.new_id), s);
+    if (auto e = check("csr_level/pull", relabel_state(s, kahn.order)); !e.empty()) return e;
+  }
   if (opt.parallel) {
     const Levels levels = levelize(csr, kahn.order);
-    for (LevelPool* pool : {&pools.spin, &pools.block}) {
+    const std::pair<const char*, LevelPool*> level_pools[] = {{"level_parallel_spin", &pools.spin},
+                                                              {"level_parallel_block", &pools.block},
+                                                              {"level_parallel_spin_merged", &pools.spin_merged},
+                                                              {"level_parallel_block_merged", &pools.block_merged}};
+    for (auto [name, pool] : level_pools) {
       TimingState s;
       s.resize(csr.num_nodes());
       propagate_arrival_parallel(csr, levels, c, s.at, *pool);
       propagate_required_parallel(list, levels, c, s.rt, *pool);
       compute_slack(s);
-      if (auto e = check(pool == &pools.spin ? "level_parallel_spin" : "level_parallel_block", s); !e.empty()) return e;
+      if (auto e = check(name, s); !e.empty()) return e;
     }
 #ifdef TGL_HAVE_TBB
     {

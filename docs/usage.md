@@ -30,7 +30,10 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | Exp. C — incremental | `incremental.json` | ratio 0, 0.01, 0.1, 1, 5, 10 % × localized/distributed/critical × conservative/early-stop |
 | Exp. D — threads | `parallel.json` | 1/2/4 threads × spin/blocking barrier, 100K and 1M (chain capped at 100K) |
 | Exp. D — threads + oneTBB | `parallel_tbb.json` | as above, plus `tbb` and `tbb_dag` engines (needs a TBB build) |
+| Exp. D — narrow levels | `narrow_levels.json` | one barrier per level vs merged narrow levels, on 50-node levels and the chain |
 | Exp. E — BFS/DFS/Kahn | `baseline.json` | traversal cost + same propagation over Kahn vs DFS orders |
+| Exp. F — node order (not in the plan) | `layout.json`, `layout_incremental.json`, `layout_ordered.json` | CSR vs CSR renumbered in level order, full and incremental; `level_buckets` vs `early_stop`; control with unshuffled input |
+| Exp. G — parallel incremental (not in the plan) | `parallel_incremental.json` | `parallel_buckets` at 2/4/6 threads vs `level_buckets` and vs the parallel full recompute |
 
 Run one, then summarize it (results land in `results/`):
 
@@ -97,6 +100,7 @@ python3 scripts/run_suite.py configs/parallel_tbb.json    # Experiment D with th
 | `--barrier` | CSV `algorithm` | Schedule |
 |---|---|---|
 | `spin`, `block` | `level_parallel_spin`, `level_parallel_block` | `LevelPool`: fixed `std::thread` workers, one barrier per level |
+| `spin_merged`, `block_merged` | `level_parallel_spin_merged`, `level_parallel_block_merged` | as above, but consecutive levels of ≤ 256 nodes run on one thread with a single barrier after them |
 | `tbb` | `level_parallel_tbb` | one `tbb::parallel_for` per level (work stealing, 256-node grain); levels ≤ 256 nodes run inline |
 | `tbb_dag` | `dag_parallel_tbb` | no levels: a node runs when its last predecessor finishes (atomic counters + `parallel_for_each` feeder); needs a `dag_prepare` pass |
 
