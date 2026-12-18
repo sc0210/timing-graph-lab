@@ -23,7 +23,8 @@ Figures (`figures/`, plan §12.1), each drawn from its own suite:
 
 Level-order layout, level buckets, merged narrow levels (Exp. F) and the parallel incremental
 update (Exp. G), measured on an i5-10500T:
-[i5-10500T-level-order/](i5-10500T-level-order/README.md).
+[i5-10500T-level-order/](i5-10500T-level-order/README.md). The hybrid incremental update (Exp. H),
+same machine: [i5-10500T-hybrid/](i5-10500T-hybrid/README.md).
 
 The written analysis of all suites is [docs/report.md](../docs/report.md).
 

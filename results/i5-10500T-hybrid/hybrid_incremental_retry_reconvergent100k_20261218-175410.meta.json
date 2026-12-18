@@ -1,0 +1,62 @@
+{
+  "config": {
+    "name": "hybrid_incremental_retry_reconvergent100k",
+    "description": "Experiment H: hybrid_buckets / parallel_hybrid (sweep dense levels) vs level_buckets / parallel_buckets and vs the full recompute, on csr and csr_level.",
+    "repetitions": 10,
+    "warmup": 2,
+    "matrix": {
+      "topology": [
+        "reconvergent"
+      ],
+      "nodes": [
+        100000
+      ],
+      "layers": [
+        100
+      ],
+      "fanout": [
+        4
+      ],
+      "seed": [
+        20261017,
+        20261018,
+        20261019
+      ],
+      "representation": "csr,csr_level",
+      "algorithm": "incremental",
+      "update_ratio": "0.0001,0.001,0.01",
+      "update_dist": "localized,distributed,critical",
+      "inc_mode": "level_buckets,hybrid_buckets,parallel_buckets,parallel_hybrid",
+      "threads": "2,4,6"
+    }
+  },
+  "config_path": "/tmp/claude-1000/s/483357981254/scratchpad/retry/hinc_reconv.json",
+  "config_sha256": "5df9a828e13100c65024b3bf664b5bdb8e1ab2c58d38e2476580650f0769d0a4",
+  "started": "20261218-175410",
+  "commit": "ffa8007aa878",
+  "dirty": false,
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "compiler_version": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "cxx_flags": " -O3 -DNDEBUG",
+  "cpu": "Intel(R) Core(TM) i5-10500T CPU @ 2.30GHz",
+  "logical_cpus": 12,
+  "mem_total_bytes": 33370472448,
+  "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "kernel": "7.0.0-44-generic",
+  "cpu_governor": "powersave",
+  "loadavg_at_start": "2.65 2.22 1.74",
+  "env": {},
+  "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
+  "tbb_engines": "ON",
+  "tbb_source": "bundled",
+  "perf": false,
+  "gates": {
+    "A_B_release_tests": true,
+    "C_asan_ubsan": true,
+    "C_tsan": true
+  },
+  "finished": "20261218-175547",
+  "loadavg_at_end": "3.92 2.70 1.95",
+  "failed_points": []
+}
