@@ -35,6 +35,14 @@ def load(paths):
         r["runtime_us"] = float(r["runtime_us"])
         r["update_ratio"] = float(r["update_ratio"])
         r["pass"] = r["correctness_pass"] == "true"
+        fields = dict(kv.split("=", 1) for kv in r["notes"].split(";") if "=" in kv)
+        r["apply_us"] = float(fields["apply_us"]) if "apply_us" in fields else None
+        r["dense_fraction"] = fields.get("dense_fraction")
+    # A dense-fraction sweep: keep each fraction apart as algorithm@fraction.
+    if len({r["dense_fraction"] for r in rows if r["dense_fraction"]}) > 1:
+        for r in rows:
+            if r["dense_fraction"]:
+                r["algorithm"] += "@" + r["dense_fraction"]
     return rows
 
 
@@ -67,7 +75,8 @@ def summarize(rows):
                  changed=st.median(r["changed_nodes"] for r in rs), updated=rs[0]["updated_edges"],
                  depth=rs[0]["depth"], lw_median=rs[0]["level_width_median"], sources=rs[0]["sources"],
                  sinks=rs[0]["sinks"], max_fanout=rs[0]["max_fanout"], max_fanin=rs[0]["max_fanin"],
-                 notes=rs[0]["notes"])
+                 notes=rs[0]["notes"],
+                 apply=st.median(r["apply_us"] for r in rs) if all(r["apply_us"] is not None for r in rs) else None)
         per_cfg[key[:-1]].append(s)
     out = {}
     for key, ss in per_cfg.items():
@@ -78,7 +87,8 @@ def summarize(rows):
                    seed_spread=(max(meds) - min(meds)) / st.median(meds) if len(ss) > 1 and st.median(meds) > 0 else 0.0,
                    edges=st.median(s["edges"] for s in ss), work=st.median(s["work"] for s in ss),
                    affected=st.median(s["affected"] for s in ss), changed=st.median(s["changed"] for s in ss),
-                   n=sum(s["n"] for s in ss))
+                   n=sum(s["n"] for s in ss),
+                   apply=st.median(s["apply"] for s in ss) if all(s["apply"] is not None for s in ss) else None)
         out[key] = agg
     return out
 
@@ -151,6 +161,55 @@ def parallel_incremental_section(S):
                      us(best), f"{ser['median'] / par['median']:.2f}", f"{best / par['median']:.2f}"])
     return md + [table(["topology", "nodes", "repr", "dist", "ratio", "evaluated", "threads", "level_buckets µs",
                         "parallel_buckets µs", "best full µs", "vs serial", "vs best full"], body), ""]
+
+
+def hybrid_section(S):
+    """Experiment H: level buckets that sweep whole levels once a bucket is dense."""
+    full_alg = "level_parallel_spin_merged"
+    md = ["## Experiment H — hybrid incremental update (sweep dense levels)", "",
+          "hybrid = level buckets, but a level whose bucket holds >= dense_fraction of it is evaluated whole and "
+          "changed nodes queue nothing until the sweep has passed every level they feed. speedup = buckets / hybrid; "
+          "vs best full = fastest full recompute (serial, or parallel at the same thread count) / hybrid. The "
+          "incremental time includes applying the edge-delay edits; 'vs full, edits excluded' subtracts that part "
+          "(apply_us), which a full recompute after the same edits also has to pay.", ""]
+    body = []
+    pairs = (("level_buckets", "hybrid_buckets"), ("parallel_buckets", "parallel_hybrid"))
+    for (topo, n, f, rep, dist, ratio, t, alg) in sorted({(k[0], k[1], k[2], k[3], k[8], k[7], k[6], k[5]) for k in S
+                                                          if k[5] in ("hybrid_buckets", "parallel_hybrid")}):
+        base_alg = dict((h, b) for b, h in pairs)[alg]
+        hyb = get(S, topo, n, f, rep, "incremental", alg, t, ratio, dist)
+        base = get(S, topo, n, f, rep, "incremental", base_alg, t, ratio, dist)
+        fulls = [x for x in (get(S, topo, n, f, rep, "full_recompute", "pull", 1, ratio, dist),
+                             get(S, topo, n, f, rep, "full_recompute", full_alg, t, ratio, dist) if t > 1 else None) if x]
+        if not (base and fulls and hyb["median"] > 0):
+            continue
+        best = min(x["median"] for x in fulls)
+        net = hyb["median"] - hyb["apply"] if hyb["apply"] is not None else None
+        body.append([topo, n, rep, dist, f"{ratio * 100:g}%", t, f"{int(base['work'])} → {int(hyb['work'])}",
+                     us(base["median"]), us(hyb["median"]), us(best), f"{base['median'] / hyb['median']:.2f}",
+                     f"{best / hyb['median']:.2f}", f"{best / net:.2f}" if net and net > 0 else "-"])
+    md += [table(["topology", "nodes", "repr", "dist", "ratio", "threads", "evaluated", "buckets µs", "hybrid µs",
+                  "best full µs", "speedup", "vs best full", "vs full, edits excluded"], body), ""]
+    return md
+
+
+def fraction_section(S):
+    """Experiment H, dense_fraction sweep: hybrid_buckets@<fraction> next to level_buckets and full."""
+    algs = sorted({k[5] for k in S if "@" in k[5]}, key=lambda a: (a.split("@")[0], float(a.split("@")[1])))
+    md = ["## Experiment H — dense_fraction sweep", "",
+          "Incremental time per dense_fraction (µs, edits excluded where apply_us is recorded); "
+          "level_buckets never sweeps; full = serial full recompute.", ""]
+    body = []
+    for (topo, n, f, rep, dist, ratio, t) in sorted({(k[0], k[1], k[2], k[3], k[8], k[7], k[6]) for k in S
+                                                    if k[5] in algs}):
+        def net(x):
+            return x["median"] - (x["apply"] or 0) if x else None
+        row = [net(get(S, topo, n, f, rep, "incremental", a, t, ratio, dist)) for a in ["level_buckets"] + algs]
+        full = get(S, topo, n, f, rep, "full_recompute", "pull", 1, ratio, dist)
+        body.append([topo, n, rep, dist, f"{ratio * 100:g}%", t] + [us(x) if x is not None else "-" for x in row] +
+                    [us(full["median"]) if full else "-"])
+    md += [table(["topology", "nodes", "repr", "dist", "ratio", "threads", "level_buckets"] + algs + ["full"], body), ""]
+    return md
 
 
 def report(rows, S):
@@ -276,6 +335,10 @@ def report(rows, S):
         md += layout_section(S)
     if any(k[5] == "parallel_buckets" for k in S):
         md += parallel_incremental_section(S)
+    if any(k[5] in ("hybrid_buckets", "parallel_hybrid") for k in S):
+        md += hybrid_section(S)
+    if any("@" in k[5] for k in S):
+        md += fraction_section(S)
 
     md += ["## Memory and noise", "",
            "peak_rss_bytes is process-wide (the whole run, incl. reference engine and both representations); "

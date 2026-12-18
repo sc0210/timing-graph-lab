@@ -54,14 +54,20 @@ are listed under **Changed**, because they break comparability with earlier resu
   TBB, then the submodule. TSan builds use the submodule compiled with `-fsanitize=thread`,
   so the TBB engines are now race-checked in CI. `check_env.sh` reports the submodule and
   offers `git submodule update --init` for a missing TBB; `.meta.json` records `tbb_source`.
-- `.github/workflows/macos.yml`: README quick start on macOS 14 and 15 (with oneTBB installed
-  by `check_env.sh --yes`, and without TBB), zsh/bash `env.sh`, and an ASan/UBSan job.
 - `--representation csr_level` (`include/graph/relabel.hpp`): CSR with nodes renumbered in
   level order, so propagation walks memory almost sequentially. Its preparation cost is the
   new `relabel` phase. Edge ids do not change.
 - `--inc-mode parallel_buckets` (`IncMode::ParallelBuckets`, `LevelPool::run_all`): level buckets split
   between threads, with a parallel full recompute as baseline, `configs/parallel_incremental.json`
   and an "Experiment G" table in `analyze_results.py`.
+- `--inc-mode hybrid_buckets,parallel_hybrid` (`IncMode::HybridBuckets`, `IncMode::ParallelHybrid`):
+  level buckets that evaluate a whole level once its bucket holds `--dense-fraction` of it (0.3)
+  and then sweep, without queuing, up to the farthest level the changed nodes feed. Same values
+  and changed nodes as `level_buckets`. `configs/hybrid_incremental.json`,
+  `configs/hybrid_fraction.json`, "Experiment H" sections in `analyze_results.py`, and traces
+  accept `update hybrid_buckets`.
+- Incremental rows record the time spent applying the edits as `apply_us` in `notes`; it stays
+  part of `runtime_us`.
 - `--inc-mode level_buckets` (`IncMode::LevelBuckets`): early-stop incremental update with one
   bucket per level instead of a priority queue. Evaluates the same nodes as `early_stop`.
   Traces accept `update level_buckets`.

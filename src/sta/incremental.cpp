@@ -23,7 +23,16 @@ IncrementalTimer::IncrementalTimer(CsrGraph& g, TimingConstraints c)
   for (std::size_t k = 0; k < levels.num_levels(); ++k)
     for (NodeId v : levels.level(k)) level_[v] = static_cast<std::uint32_t>(k);
   bucket_size_.assign(levels.num_levels(), 0);
+  level_swept_.assign(levels.num_levels(), 0);
+  reach_fwd_ = level_;
+  reach_bwd_ = level_;
+  for (NodeId v = 0; v < g_.num_nodes(); ++v)
+    for (const Arc& a : g_.fanout(v)) {
+      reach_fwd_[v] = std::max(reach_fwd_[v], level_[a.node]);
+      reach_bwd_[a.node] = std::min(reach_bwd_[a.node], level_[v]);
+    }
   level_offset_ = std::move(levels.offsets);
+  level_nodes_ = std::move(levels.nodes);
   bucket_.resize(g_.num_nodes());
   full_recompute();
 }
@@ -149,7 +158,34 @@ void IncrementalTimer::evaluate_shared(bool forward, std::span<const NodeId> nod
   flush();
 }
 
-void IncrementalTimer::propagate_buckets(bool forward, LevelPool* pool) {
+// Evaluates every node of a level slice; a changed node extends the sweep instead of queuing.
+// Most nodes of a swept level change or not at random, so the loop selects instead of branching
+// and keeps its counters local. It writes neither slack nor a changed list: update() recomputes
+// slack on swept levels and clears changed_ whole. Unchanged nodes keep their bits.
+template <bool Forward>
+void IncrementalTimer::sweep_level(std::span<const NodeId> nodes, Worker& w) {
+  std::vector<Delay>& val = Forward ? s_.at : s_.rt;
+  const std::vector<std::uint32_t>& reach = Forward ? reach_fwd_ : reach_bwd_;
+  std::uint64_t changed = 0, newly = 0;
+  std::int64_t r = w.reach;
+  for (NodeId v : nodes) {
+    const Delay old = val[v];
+    const Delay nv = Forward ? eval_arrival(g_, s_.at, c_, v) : eval_required(g_, s_.rt, c_, v);
+    const bool c = nv != old;
+    val[v] = c ? nv : old;
+    changed += c;
+    newly += c & !changed_[v];
+    changed_[v] |= static_cast<std::uint8_t>(c);
+    const std::int64_t cand = c ? std::int64_t{reach[v]} : r;
+    r = Forward ? std::max(r, cand) : std::min(r, cand);
+  }
+  w.reach = r;
+  (Forward ? w.st.forward_evals : w.st.backward_evals) += nodes.size();
+  (Forward ? w.st.at_changed : w.st.rt_changed) += changed;
+  w.st.changed_nodes += newly;
+}
+
+void IncrementalTimer::propagate_buckets(bool forward, LevelPool* pool, bool hybrid) {
   const std::vector<NodeId>& seeds = forward ? seeds_fwd_ : seeds_bwd_;
   if (seeds.empty()) return;
   std::size_t queued = 0;
@@ -166,9 +202,45 @@ void IncrementalTimer::propagate_buckets(bool forward, LevelPool* pool) {
     k = forward ? std::min(k, level_[v]) : std::max(k, level_[v]);
   }
   const std::size_t threads = pool ? static_cast<std::size_t>(pool->size()) : 1;
+  // Sweeping: every level up to `reach` (down to, backward) is evaluated whole.
+  bool sweeping = false;
+  std::int64_t reach = 0;
   // Evaluating level k only schedules nodes at later levels, so its bucket is final when visited.
-  for (; queued > 0; forward ? ++k : --k) {
+  for (; queued > 0 || sweeping; forward ? ++k : --k) {
     const std::span<const NodeId> nodes(bucket_.data() + level_offset_[k], bucket_size_[k]);
+    const std::size_t width = level_offset_[k + 1] - level_offset_[k];
+    if (hybrid && !sweeping && !nodes.empty() &&
+        static_cast<double>(nodes.size()) >= dense_fraction_ * static_cast<double>(width)) {
+      sweeping = true;
+      reach = k;
+    }
+    if (sweeping) {
+      for (NodeId v : nodes) in_queue_[v] = 0;  // all of them are evaluated by the sweep
+      if (!level_swept_[k]) level_swept_[k] = 1, swept_levels_.push_back(k);
+      queued -= nodes.size();
+      bucket_size_[k] = 0;
+      const std::span<const NodeId> level(level_nodes_.data() + level_offset_[k], width);
+      const std::size_t parts = std::min(threads, (width + grain_ - 1) / grain_);
+      if (parts > 1) {
+        pool->run_all([&](int id) {
+          const auto i = static_cast<std::size_t>(id);
+          if (i >= parts) return;
+          const std::size_t b = width * i / parts, e = width * (i + 1) / parts;
+          workers_[i].reach = reach;
+          forward ? sweep_level<true>(level.subspan(b, e - b), workers_[i])
+                  : sweep_level<false>(level.subspan(b, e - b), workers_[i]);
+        });
+        for (std::size_t i = 0; i < parts; ++i)
+          reach = forward ? std::max(reach, workers_[i].reach) : std::min(reach, workers_[i].reach);
+      } else {
+        workers_[0].reach = reach;
+        forward ? sweep_level<true>(level, workers_[0]) : sweep_level<false>(level, workers_[0]);
+        reach = workers_[0].reach;
+      }
+      // Nothing changed so far feeds a level past k: the buckets hold all remaining work.
+      if (forward ? reach <= k : reach >= k) sweeping = false;
+      continue;
+    }
     const std::size_t parts = std::min(threads, (nodes.size() + grain_ - 1) / grain_);
     if (parts > 1) {
       pool->run_all([&](int id) {
@@ -190,9 +262,37 @@ void IncrementalTimer::propagate_buckets(bool forward, LevelPool* pool) {
   }
 }
 
+// After sweeps: slack = rt - at on every swept level (other nodes kept theirs current) and
+// changed_ cleared whole, since sweeps flag changed nodes without listing them.
+void IncrementalTimer::finish_sweeps(LevelPool* pool) {
+  const std::size_t threads = pool ? static_cast<std::size_t>(pool->size()) : 1;
+  auto slack = [&](std::size_t part, std::size_t parts) {
+    for (std::uint32_t k : swept_levels_) {
+      const std::size_t b = level_offset_[k], n = level_offset_[k + 1] - b;
+      for (std::size_t i = b + n * part / parts, e = b + n * (part + 1) / parts; i < e; ++i) {
+        const NodeId v = level_nodes_[i];
+        s_.slack[v] = s_.rt[v] - s_.at[v];
+      }
+    }
+  };
+  std::size_t swept_nodes = 0;
+  for (std::uint32_t k : swept_levels_) swept_nodes += level_offset_[k + 1] - level_offset_[k];
+  const std::size_t parts = std::min(threads, (swept_nodes + grain_ - 1) / grain_);
+  if (parts > 1)
+    pool->run_all([&](int id) {
+      if (static_cast<std::size_t>(id) < parts) slack(static_cast<std::size_t>(id), parts);
+    });
+  else
+    slack(0, 1);
+  for (std::uint32_t k : swept_levels_) level_swept_[k] = 0;
+  swept_levels_.clear();
+  std::fill(changed_.begin(), changed_.end(), std::uint8_t{0});
+}
+
 IncrementalStats IncrementalTimer::update(IncMode mode, LevelPool* pool) {
-  if (mode == IncMode::ParallelBuckets && !pool) throw std::invalid_argument("ParallelBuckets needs a LevelPool");
-  if (mode == IncMode::ParallelBuckets && workers_.size() < static_cast<std::size_t>(pool->size()))
+  const bool parallel = mode == IncMode::ParallelBuckets || mode == IncMode::ParallelHybrid;
+  if (parallel && !pool) throw std::invalid_argument("parallel incremental modes need a LevelPool");
+  if (parallel && workers_.size() < static_cast<std::size_t>(pool->size()))
     workers_.resize(static_cast<std::size_t>(pool->size()));
   Worker& w = workers_[0];
   w.st.updated_edges = pending_edges_;
@@ -211,10 +311,11 @@ IncrementalStats IncrementalTimer::update(IncMode mode, LevelPool* pool) {
     for (NodeId v : region) mark_[v] = 0;
     std::sort(region.begin(), region.end(), [&](NodeId a, NodeId b) { return by_rank(b, a); });
     for (NodeId v : region) evaluate(false, v, w);
-  } else if (mode == IncMode::LevelBuckets || mode == IncMode::ParallelBuckets) {
-    LevelPool* p = mode == IncMode::ParallelBuckets ? pool : nullptr;
-    propagate_buckets(true, p);
-    propagate_buckets(false, p);
+  } else if (mode != IncMode::EarlyStop) {
+    LevelPool* p = parallel ? pool : nullptr;
+    const bool hybrid = mode == IncMode::HybridBuckets || mode == IncMode::ParallelHybrid;
+    propagate_buckets(true, p, hybrid);
+    propagate_buckets(false, p, hybrid);
   } else {
     std::priority_queue<std::uint32_t, std::vector<std::uint32_t>, std::greater<>> fwd;  // min rank first
     for (NodeId v : seeds_fwd_)
@@ -239,9 +340,12 @@ IncrementalStats IncrementalTimer::update(IncMode mode, LevelPool* pool) {
           if (!in_queue_[a.node]) in_queue_[a.node] = 1, bwd.push(rank_[a.node]);
     }
   }
+  const bool swept = !swept_levels_.empty();
+  if (swept) finish_sweeps(parallel ? pool : nullptr);
   IncrementalStats st;
   for (Worker& x : workers_) {
-    for (NodeId v : x.changed) changed_[v] = 0;
+    if (!swept)
+      for (NodeId v : x.changed) changed_[v] = 0;
     x.changed.clear();
     st.updated_edges += x.st.updated_edges;
     st.affected_fwd += x.st.affected_fwd;

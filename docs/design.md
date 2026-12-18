@@ -17,7 +17,7 @@ Section numbers (§) refer to the experiment plan *EDA Timing Graph 實驗環境
 | `include/sta/level_pool.hpp` | Fixed worker pool, one barrier per level; spin or blocking barrier, optional merging of narrow levels (§6.6) |
 | `third_party/oneTBB` | oneTBB v2022.3.0 as a git submodule (optional; see [oneTBB engines](usage.md#optional-onetbb-engines)) |
 | `include/sta/tbb_parallel.hpp` | Optional oneTBB engines: level-parallel `parallel_for` and dependency-driven DAG scheduling |
-| `include/sta/incremental.hpp` | Incremental STA: conservative, early-stop, and early-stop with level buckets, serial or split between threads (§6.4, §6.5) |
+| `include/sta/incremental.hpp` | Incremental STA: conservative, early-stop, and early-stop with level buckets, serial or split between threads, optionally sweeping dense levels whole (§6.4, §6.5) |
 | `include/sta/oracle.hpp` | Path-enumeration and relaxation oracles, independent O(V+E) reference engine (§7.3) |
 | `include/sta/compare.hpp` | Tolerance comparison ε_abs + ε_rel·max(\|x\|,\|y\|), NaN/∞ checks (§7.4) |
 | `src/benchmark/timing_graph_bench.cpp` | Experiment driver / CLI (§10.1), CSV writer (§9.1) |
@@ -34,7 +34,7 @@ Section numbers (§) refer to the experiment plan *EDA Timing Graph 實驗環境
 | `scripts/plot_results.py` | The three §12.1 figures: runtime vs size, parallel speedup, incremental speedup (needs matplotlib) |
 | `env.sh` | Sourceable shell environment: PATH, variables, `tgl_*` helpers |
 | `.github/` | CI workflows (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite); issue and PR templates |
-| `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C), `narrow_levels` (Exp. D), `layout`, `layout_incremental` and `layout_ordered` (Exp. F), `parallel_incremental` (Exp. G) |
+| `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C), `narrow_levels` (Exp. D), `layout`, `layout_incremental` and `layout_ordered` (Exp. F), `parallel_incremental` (Exp. G), `hybrid_incremental` and `hybrid_fraction` (Exp. H) |
 | `docs/netlist_to_sta.zh-TW.md` | Illustrated, animated guide (Traditional Chinese): from netlist to timing graph to slack; figures by `scripts/draw_sta_guide.py` |
 | `docs/learning_notes.zh-TW.md` | Learning notes (Traditional Chinese): mechanisms worth studying in OpenSTA and Tatum, their status here, experiment log |
 | `docs/usage.md` | Building, running, configs, CSV columns, oneTBB, shell environment |

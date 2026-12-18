@@ -1,0 +1,38 @@
+{
+  "name": "hybrid_fraction",
+  "description": "Experiment H: hybrid_buckets for several dense fractions next to level_buckets and the serial full recompute (1M nodes, one seed).",
+  "repetitions": 5,
+  "warmup": 1,
+  "matrix": {
+    "topology": [
+      "layered",
+      "reconvergent",
+      "random"
+    ],
+    "nodes": [
+      1000000
+    ],
+    "layers": [
+      100
+    ],
+    "fanout": [
+      4
+    ],
+    "seed": [
+      20261017
+    ],
+    "representation": "csr,csr_level",
+    "algorithm": "incremental",
+    "update_ratio": "0.001,0.01",
+    "update_dist": "localized,distributed,critical",
+    "inc_mode": "level_buckets,hybrid_buckets",
+    "dense_fraction": [
+      0.1,
+      0.2,
+      0.3,
+      0.5,
+      1.0
+    ],
+    "threads": "1"
+  }
+}
