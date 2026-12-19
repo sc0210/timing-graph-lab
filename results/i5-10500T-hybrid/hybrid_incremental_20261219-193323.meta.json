@@ -1,9 +1,9 @@
 {
   "config": {
-    "name": "hybrid_fraction",
-    "description": "Experiment H: hybrid_buckets for several dense fractions next to level_buckets and the serial full recompute (1M nodes, one seed).",
-    "repetitions": 5,
-    "warmup": 1,
+    "name": "hybrid_incremental",
+    "description": "Experiment H: hybrid_buckets / parallel_hybrid (sweep dense levels) vs level_buckets / parallel_buckets and vs the full recompute, on csr and csr_level.",
+    "repetitions": 10,
+    "warmup": 2,
     "matrix": {
       "topology": [
         "layered",
@@ -11,6 +11,7 @@
         "random"
       ],
       "nodes": [
+        100000,
         1000000
       ],
       "layers": [
@@ -20,27 +21,22 @@
         4
       ],
       "seed": [
-        20261017
+        20261017,
+        20261018,
+        20261019
       ],
       "representation": "csr,csr_level",
       "algorithm": "incremental",
-      "update_ratio": "0.001,0.01",
+      "update_ratio": "0.0001,0.001,0.01",
       "update_dist": "localized,distributed,critical",
-      "inc_mode": "level_buckets,hybrid_buckets",
-      "dense_fraction": [
-        0.1,
-        0.2,
-        0.3,
-        0.5,
-        1.0
-      ],
-      "threads": "1"
+      "inc_mode": "level_buckets,hybrid_buckets,parallel_buckets,parallel_hybrid",
+      "threads": "2,4,6"
     }
   },
-  "config_path": "configs/hybrid_fraction.json",
-  "config_sha256": "df0b1934e97986d3d9b47c88bc33f7fe974e7f130b4db26608b39f17ef2dde57",
-  "started": "20261218-171839",
-  "commit": "ffa8007aa878",
+  "config_path": "configs/hybrid_incremental.json",
+  "config_sha256": "18eab8d5e3a4bc75a22cce92ae04ef9a376139156657205581f5ab9449461e16",
+  "started": "20261219-193323",
+  "commit": "6475d276b63e",
   "dirty": false,
   "build_type": "Release",
   "cxx_compiler": "/usr/bin/c++",
@@ -52,7 +48,7 @@
   "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
   "kernel": "7.0.0-44-generic",
   "cpu_governor": "powersave",
-  "loadavg_at_start": "3.01 3.02 2.96",
+  "loadavg_at_start": "3.00 2.73 2.37",
   "env": {},
   "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
   "tbb_engines": "ON",
@@ -63,7 +59,7 @@
     "C_asan_ubsan": true,
     "C_tsan": true
   },
-  "finished": "20261218-174932",
-  "loadavg_at_end": "1.09 1.07 1.31",
+  "finished": "20261219-211745",
+  "loadavg_at_end": "3.09 2.91 2.91",
   "failed_points": []
 }

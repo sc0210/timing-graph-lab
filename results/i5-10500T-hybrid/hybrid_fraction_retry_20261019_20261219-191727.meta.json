@@ -1,15 +1,15 @@
 {
   "config": {
-    "name": "hybrid_incremental_retry_reconvergent100k",
-    "description": "Experiment H: hybrid_buckets / parallel_hybrid (sweep dense levels) vs level_buckets / parallel_buckets and vs the full recompute, on csr and csr_level.",
-    "repetitions": 10,
-    "warmup": 2,
+    "name": "hybrid_fraction_retry_20261019",
+    "description": "Experiment H: hybrid_buckets for several dense fractions (dense_exit 0.1) next to level_buckets and the serial full recompute, 1M nodes, three seeds, for a leave-one-seed-out choice per representation.",
+    "repetitions": 5,
+    "warmup": 1,
     "matrix": {
       "topology": [
-        "reconvergent"
+        "layered"
       ],
       "nodes": [
-        100000
+        1000000
       ],
       "layers": [
         100
@@ -18,22 +18,26 @@
         4
       ],
       "seed": [
-        20261017,
-        20261018,
         20261019
       ],
       "representation": "csr,csr_level",
       "algorithm": "incremental",
-      "update_ratio": "0.0001,0.001,0.01",
+      "update_ratio": "0.001,0.01",
       "update_dist": "localized,distributed,critical",
-      "inc_mode": "level_buckets,hybrid_buckets,parallel_buckets,parallel_hybrid",
-      "threads": "2,4,6"
+      "inc_mode": "level_buckets,hybrid_buckets",
+      "dense_fraction": [
+        0.7
+      ],
+      "threads": "1",
+      "dense_exit": [
+        0.1
+      ]
     }
   },
-  "config_path": "/tmp/claude-1000/s/483357981254/scratchpad/retry/hinc_reconv.json",
-  "config_sha256": "5df9a828e13100c65024b3bf664b5bdb8e1ab2c58d38e2476580650f0769d0a4",
-  "started": "20261218-175410",
-  "commit": "ffa8007aa878",
+  "config_path": "/tmp/claude-1000/s/483357981254/scratchpad/retry/hfrac_b.json",
+  "config_sha256": "8b75fb41069355d595f6f421ded64bf002e8b01d2eecbc3d2abbec7f6a669646",
+  "started": "20261219-191727",
+  "commit": "d5f01f287e88",
   "dirty": false,
   "build_type": "Release",
   "cxx_compiler": "/usr/bin/c++",
@@ -45,7 +49,7 @@
   "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
   "kernel": "7.0.0-44-generic",
   "cpu_governor": "powersave",
-  "loadavg_at_start": "2.65 2.22 1.74",
+  "loadavg_at_start": "3.60 2.78 2.06",
   "env": {},
   "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
   "tbb_engines": "ON",
@@ -56,7 +60,7 @@
     "C_asan_ubsan": true,
     "C_tsan": true
   },
-  "finished": "20261218-175547",
-  "loadavg_at_end": "3.92 2.70 1.95",
+  "finished": "20261219-191929",
+  "loadavg_at_end": "1.45 2.22 1.94",
   "failed_points": []
 }

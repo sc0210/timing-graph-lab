@@ -1,8 +1,8 @@
 # Timing Graph Lab — results summary
 
-- rows: 2730; commits: ffa8007aa878
+- rows: 9828; commits: d5f01f287e88
 - CPU: Intel(R) Core(TM) i5-10500T CPU @ 2.30GHz; build: Release
-- seeds: 20261017; times are medians over repetitions (µs), then median over seeds; `spread` = (max-min)/median of per-seed medians
+- seeds: 20261017, 20261018, 20261019; times are medians over repetitions (µs), then median over seeds; `spread` = (max-min)/median of per-seed medians
 
 ## Gate D — correctness
 
@@ -28,24 +28,24 @@ S_inc = T_full / T_incremental (> 1: incremental faster). affected = nodes in th
 
 | topology | nodes | dist | ratio | edges | mode | affected | evaluated | changed | inc µs | full µs | S_inc |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| layered | 1000000 | critical | 0.1% | 3960 | level_buckets | 999227 | 1712759 | 995464 | 626,405.5 | 152,797.1 | 0.24 |
-| layered | 1000000 | distributed | 0.1% | 3960 | level_buckets | 999103 | 205079 | 52150 | 58,756.9 | 153,296.6 | 2.61 |
-| layered | 1000000 | localized | 0.1% | 3960 | level_buckets | 978977 | 132671 | 35860 | 39,044.1 | 153,480.1 | 3.93 |
-| layered | 1000000 | critical | 1% | 39600 | level_buckets | 999477 | 1901230 | 998728 | 704,163.3 | 152,793.3 | 0.22 |
-| layered | 1000000 | distributed | 1% | 39600 | level_buckets | 999393 | 1661112 | 946572 | 596,267.8 | 152,842.3 | 0.26 |
-| layered | 1000000 | localized | 1% | 39600 | level_buckets | 987640 | 694533 | 317534 | 237,883.4 | 153,414.3 | 0.64 |
-| random | 1000000 | critical | 0.1% | 4000 | level_buckets | 984729 | 1119024 | 981963 | 382,599.9 | 168,241.1 | 0.44 |
-| random | 1000000 | distributed | 0.1% | 4000 | level_buckets | 983791 | 86466 | 20155 | 27,568.0 | 169,855.5 | 6.16 |
-| random | 1000000 | localized | 0.1% | 4000 | level_buckets | 981143 | 922897 | 704216 | 304,506.0 | 168,175.4 | 0.55 |
-| random | 1000000 | critical | 1% | 40000 | level_buckets | 988198 | 1346892 | 985717 | 473,525.4 | 168,047.7 | 0.35 |
-| random | 1000000 | distributed | 1% | 40000 | level_buckets | 986866 | 604860 | 223752 | 209,049.6 | 169,920.7 | 0.81 |
-| random | 1000000 | localized | 1% | 40000 | level_buckets | 984216 | 1033913 | 980526 | 357,803.9 | 169,824.3 | 0.47 |
-| reconvergent | 1000000 | critical | 0.1% | 3960 | level_buckets | 999267 | 1648663 | 993895 | 620,762.8 | 154,368.3 | 0.25 |
-| reconvergent | 1000000 | distributed | 0.1% | 3960 | level_buckets | 998990 | 241962 | 63438 | 72,797.7 | 154,772.9 | 2.13 |
-| reconvergent | 1000000 | localized | 0.1% | 3960 | level_buckets | 989421 | 105338 | 27417 | 33,070.3 | 157,798.6 | 4.77 |
-| reconvergent | 1000000 | critical | 1% | 39600 | level_buckets | 999712 | 1877097 | 998753 | 709,406.4 | 154,458.6 | 0.22 |
-| reconvergent | 1000000 | distributed | 1% | 39600 | level_buckets | 999532 | 1611809 | 913111 | 609,906.2 | 155,919.0 | 0.26 |
-| reconvergent | 1000000 | localized | 1% | 39600 | level_buckets | 982725 | 729125 | 378601 | 270,537.5 | 156,309.5 | 0.58 |
+| layered | 1000000 | critical | 0.1% | 3960 | level_buckets | 999085 | 1712759 | 994600 | 647,814.5 | 155,006.8 | 0.24 |
+| layered | 1000000 | distributed | 0.1% | 3960 | level_buckets | 999060 | 240570 | 62015 | 73,721.3 | 155,047.9 | 2.10 |
+| layered | 1000000 | localized | 0.1% | 3960 | level_buckets | 978977 | 132671 | 35860 | 40,696.7 | 155,000.7 | 3.81 |
+| layered | 1000000 | critical | 1% | 39600 | level_buckets | 999414 | 1901230 | 998449 | 733,821.5 | 154,657.6 | 0.21 |
+| layered | 1000000 | distributed | 1% | 39600 | level_buckets | 999348 | 1605092 | 775632 | 600,579.2 | 153,458.7 | 0.26 |
+| layered | 1000000 | localized | 1% | 39600 | level_buckets | 990464 | 936536 | 534673 | 354,539.8 | 156,468.5 | 0.44 |
+| random | 1000000 | critical | 0.1% | 4000 | level_buckets | 984347 | 1112611 | 981827 | 386,090.9 | 168,226.8 | 0.44 |
+| random | 1000000 | distributed | 0.1% | 4000 | level_buckets | 983791 | 181814 | 46047 | 54,506.8 | 167,611.2 | 3.08 |
+| random | 1000000 | localized | 0.1% | 4000 | level_buckets | 981143 | 58534 | 14953 | 20,161.2 | 167,709.3 | 8.32 |
+| random | 1000000 | critical | 1% | 40000 | level_buckets | 987951 | 1338564 | 985717 | 477,492.5 | 167,563.9 | 0.35 |
+| random | 1000000 | distributed | 1% | 40000 | level_buckets | 986866 | 1030288 | 521328 | 352,921.5 | 168,575.4 | 0.48 |
+| random | 1000000 | localized | 1% | 40000 | level_buckets | 984307 | 1049201 | 980108 | 363,756.9 | 168,214.7 | 0.46 |
+| reconvergent | 1000000 | critical | 0.1% | 3960 | level_buckets | 999265 | 1648663 | 989429 | 645,038.1 | 156,496.0 | 0.24 |
+| reconvergent | 1000000 | distributed | 0.1% | 3960 | level_buckets | 999011 | 374199 | 111806 | 117,009.1 | 154,889.0 | 1.32 |
+| reconvergent | 1000000 | localized | 0.1% | 3960 | level_buckets | 989421 | 105338 | 27417 | 34,727.6 | 154,908.7 | 4.46 |
+| reconvergent | 1000000 | critical | 1% | 39600 | level_buckets | 999732 | 1877097 | 998754 | 730,796.2 | 155,014.5 | 0.21 |
+| reconvergent | 1000000 | distributed | 1% | 39600 | level_buckets | 999532 | 1508836 | 714965 | 560,481.1 | 156,647.6 | 0.28 |
+| reconvergent | 1000000 | localized | 1% | 39600 | level_buckets | 992699 | 795586 | 378140 | 292,311.1 | 154,978.4 | 0.53 |
 
 ## Experiment D — level-parallel propagation (CSR)
 
@@ -67,175 +67,193 @@ _(no data)_
 
 | topology | nodes | dist | ratio | mode | csr µs | csr_level µs | csr/csr_level |
 |---|---|---|---|---|---|---|---|
-| layered | 1000000 | critical | 0.1% | full recompute | 152,797.1 | 29,271.8 | 5.22 |
-| layered | 1000000 | distributed | 0.1% | full recompute | 153,296.6 | 29,293.2 | 5.23 |
-| layered | 1000000 | localized | 0.1% | full recompute | 153,480.1 | 29,238.6 | 5.25 |
-| layered | 1000000 | critical | 1% | full recompute | 152,793.3 | 29,332.2 | 5.21 |
-| layered | 1000000 | distributed | 1% | full recompute | 152,842.3 | 29,348.1 | 5.21 |
-| layered | 1000000 | localized | 1% | full recompute | 153,414.3 | 29,201.3 | 5.25 |
-| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.1 | 215,430.1 | 40,161.1 | 5.36 |
-| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.1 | 158,955.2 | 32,218.7 | 4.93 |
-| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.1 | 100,997.6 | 19,251.3 | 5.25 |
-| layered | 1000000 | critical | 1% | hybrid_buckets@0.1 | 237,528.0 | 54,363.1 | 4.37 |
-| layered | 1000000 | distributed | 1% | hybrid_buckets@0.1 | 235,912.8 | 60,451.5 | 3.90 |
-| layered | 1000000 | localized | 1% | hybrid_buckets@0.1 | 142,931.5 | 38,577.3 | 3.71 |
-| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.2 | 213,887.5 | 40,187.9 | 5.32 |
-| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.2 | 84,515.3 | 25,839.4 | 3.27 |
-| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.2 | 98,282.9 | 19,067.3 | 5.15 |
-| layered | 1000000 | critical | 1% | hybrid_buckets@0.2 | 237,721.0 | 54,529.8 | 4.36 |
-| layered | 1000000 | distributed | 1% | hybrid_buckets@0.2 | 235,900.2 | 60,577.8 | 3.89 |
-| layered | 1000000 | localized | 1% | hybrid_buckets@0.2 | 142,815.0 | 38,501.2 | 3.71 |
-| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.3 | 214,315.1 | 40,435.2 | 5.30 |
-| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.3 | 58,839.0 | 26,541.8 | 2.22 |
-| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.3 | 39,078.3 | 16,123.1 | 2.42 |
-| layered | 1000000 | critical | 1% | hybrid_buckets@0.3 | 238,034.8 | 54,461.1 | 4.37 |
-| layered | 1000000 | distributed | 1% | hybrid_buckets@0.3 | 234,767.5 | 60,692.1 | 3.87 |
-| layered | 1000000 | localized | 1% | hybrid_buckets@0.3 | 142,837.6 | 38,538.6 | 3.71 |
-| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.5 | 222,975.5 | 42,160.0 | 5.29 |
-| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.5 | 58,591.6 | 27,417.1 | 2.14 |
-| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.5 | 38,953.3 | 16,473.0 | 2.36 |
-| layered | 1000000 | critical | 1% | hybrid_buckets@0.5 | 245,834.1 | 55,250.9 | 4.45 |
-| layered | 1000000 | distributed | 1% | hybrid_buckets@0.5 | 236,802.1 | 62,738.0 | 3.77 |
-| layered | 1000000 | localized | 1% | hybrid_buckets@0.5 | 141,798.5 | 39,396.4 | 3.60 |
-| layered | 1000000 | critical | 0.1% | hybrid_buckets@1 | 428,917.5 | 109,645.4 | 3.91 |
-| layered | 1000000 | distributed | 0.1% | hybrid_buckets@1 | 58,517.3 | 27,389.2 | 2.14 |
-| layered | 1000000 | localized | 0.1% | hybrid_buckets@1 | 38,818.2 | 16,054.4 | 2.42 |
-| layered | 1000000 | critical | 1% | hybrid_buckets@1 | 451,385.6 | 123,245.7 | 3.66 |
-| layered | 1000000 | distributed | 1% | hybrid_buckets@1 | 488,323.4 | 147,280.9 | 3.32 |
-| layered | 1000000 | localized | 1% | hybrid_buckets@1 | 237,278.0 | 77,616.0 | 3.06 |
-| layered | 1000000 | critical | 0.1% | level_buckets | 626,405.5 | 157,206.1 | 3.98 |
-| layered | 1000000 | distributed | 0.1% | level_buckets | 58,756.9 | 26,676.0 | 2.20 |
-| layered | 1000000 | localized | 0.1% | level_buckets | 39,044.1 | 16,050.7 | 2.43 |
-| layered | 1000000 | critical | 1% | level_buckets | 704,163.3 | 185,396.2 | 3.80 |
-| layered | 1000000 | distributed | 1% | level_buckets | 596,267.8 | 173,439.5 | 3.44 |
-| layered | 1000000 | localized | 1% | level_buckets | 237,883.4 | 77,383.7 | 3.07 |
-| random | 1000000 | critical | 0.1% | full recompute | 168,241.1 | 46,879.7 | 3.59 |
-| random | 1000000 | distributed | 0.1% | full recompute | 169,855.5 | 46,824.0 | 3.63 |
-| random | 1000000 | localized | 0.1% | full recompute | 168,175.4 | 46,656.9 | 3.60 |
-| random | 1000000 | critical | 1% | full recompute | 168,047.7 | 46,765.8 | 3.59 |
-| random | 1000000 | distributed | 1% | full recompute | 169,920.7 | 46,831.5 | 3.63 |
-| random | 1000000 | localized | 1% | full recompute | 169,824.3 | 46,652.4 | 3.64 |
-| random | 1000000 | critical | 0.1% | hybrid_buckets@0.1 | 227,570.3 | 54,059.3 | 4.21 |
-| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.1 | 38,458.4 | 19,402.4 | 1.98 |
-| random | 1000000 | localized | 0.1% | hybrid_buckets@0.1 | 141,336.8 | 35,433.1 | 3.99 |
-| random | 1000000 | critical | 1% | hybrid_buckets@0.1 | 253,594.8 | 71,977.6 | 3.52 |
-| random | 1000000 | distributed | 1% | hybrid_buckets@0.1 | 212,205.3 | 71,055.4 | 2.99 |
-| random | 1000000 | localized | 1% | hybrid_buckets@0.1 | 178,876.0 | 53,030.3 | 3.37 |
-| random | 1000000 | critical | 0.1% | hybrid_buckets@0.2 | 192,226.5 | 47,462.1 | 4.05 |
-| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.2 | 29,881.2 | 17,097.8 | 1.75 |
-| random | 1000000 | localized | 0.1% | hybrid_buckets@0.2 | 140,163.7 | 35,135.5 | 3.99 |
-| random | 1000000 | critical | 1% | hybrid_buckets@0.2 | 253,662.2 | 70,982.7 | 3.57 |
-| random | 1000000 | distributed | 1% | hybrid_buckets@0.2 | 209,820.9 | 71,156.3 | 2.95 |
-| random | 1000000 | localized | 1% | hybrid_buckets@0.2 | 174,207.9 | 50,864.4 | 3.42 |
-| random | 1000000 | critical | 0.1% | hybrid_buckets@0.3 | 189,814.9 | 48,272.6 | 3.93 |
-| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.3 | 27,179.8 | 16,449.4 | 1.65 |
-| random | 1000000 | localized | 0.1% | hybrid_buckets@0.3 | 141,140.0 | 35,100.8 | 4.02 |
-| random | 1000000 | critical | 1% | hybrid_buckets@0.3 | 253,834.7 | 70,983.7 | 3.58 |
-| random | 1000000 | distributed | 1% | hybrid_buckets@0.3 | 208,960.4 | 73,892.6 | 2.83 |
-| random | 1000000 | localized | 1% | hybrid_buckets@0.3 | 170,987.2 | 50,816.0 | 3.36 |
-| random | 1000000 | critical | 0.1% | hybrid_buckets@0.5 | 189,881.6 | 50,672.4 | 3.75 |
-| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.5 | 27,595.7 | 16,527.1 | 1.67 |
-| random | 1000000 | localized | 0.1% | hybrid_buckets@0.5 | 141,199.2 | 35,746.9 | 3.95 |
-| random | 1000000 | critical | 1% | hybrid_buckets@0.5 | 268,339.6 | 83,975.7 | 3.20 |
-| random | 1000000 | distributed | 1% | hybrid_buckets@0.5 | 215,379.4 | 90,290.4 | 2.39 |
-| random | 1000000 | localized | 1% | hybrid_buckets@0.5 | 171,170.1 | 51,073.2 | 3.35 |
-| random | 1000000 | critical | 0.1% | hybrid_buckets@1 | 193,842.0 | 53,944.6 | 3.59 |
-| random | 1000000 | distributed | 0.1% | hybrid_buckets@1 | 27,599.5 | 16,490.4 | 1.67 |
-| random | 1000000 | localized | 0.1% | hybrid_buckets@1 | 306,436.7 | 118,968.2 | 2.58 |
-| random | 1000000 | critical | 1% | hybrid_buckets@1 | 289,287.5 | 99,399.4 | 2.91 |
-| random | 1000000 | distributed | 1% | hybrid_buckets@1 | 211,605.1 | 100,493.7 | 2.11 |
-| random | 1000000 | localized | 1% | hybrid_buckets@1 | 171,205.5 | 51,101.1 | 3.35 |
-| random | 1000000 | critical | 0.1% | level_buckets | 382,599.9 | 147,866.8 | 2.59 |
-| random | 1000000 | distributed | 0.1% | level_buckets | 27,568.0 | 16,477.9 | 1.67 |
-| random | 1000000 | localized | 0.1% | level_buckets | 304,506.0 | 120,022.4 | 2.54 |
-| random | 1000000 | critical | 1% | level_buckets | 473,525.4 | 194,320.2 | 2.44 |
-| random | 1000000 | distributed | 1% | level_buckets | 209,049.6 | 101,011.5 | 2.07 |
-| random | 1000000 | localized | 1% | level_buckets | 357,803.9 | 143,515.8 | 2.49 |
-| reconvergent | 1000000 | critical | 0.1% | full recompute | 154,368.3 | 32,518.5 | 4.75 |
-| reconvergent | 1000000 | distributed | 0.1% | full recompute | 154,772.9 | 32,752.1 | 4.73 |
-| reconvergent | 1000000 | localized | 0.1% | full recompute | 157,798.6 | 32,762.9 | 4.82 |
-| reconvergent | 1000000 | critical | 1% | full recompute | 154,458.6 | 32,887.1 | 4.70 |
-| reconvergent | 1000000 | distributed | 1% | full recompute | 155,919.0 | 32,621.4 | 4.78 |
-| reconvergent | 1000000 | localized | 1% | full recompute | 156,309.5 | 32,680.4 | 4.78 |
-| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.1 | 217,191.2 | 44,422.5 | 4.89 |
-| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.1 | 164,913.4 | 36,185.3 | 4.56 |
-| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.1 | 111,624.8 | 22,601.2 | 4.94 |
-| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.1 | 242,449.3 | 59,035.1 | 4.11 |
-| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.1 | 245,353.1 | 65,457.7 | 3.75 |
-| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.1 | 156,820.8 | 45,828.8 | 3.42 |
-| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.2 | 215,171.9 | 44,977.9 | 4.78 |
-| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.2 | 127,105.5 | 34,450.2 | 3.69 |
-| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.2 | 64,697.9 | 17,121.0 | 3.78 |
-| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.2 | 241,380.8 | 59,841.3 | 4.03 |
-| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.2 | 235,926.3 | 65,414.8 | 3.61 |
-| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.2 | 150,960.4 | 45,809.1 | 3.30 |
-| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.3 | 219,619.0 | 45,048.3 | 4.88 |
-| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.3 | 73,723.1 | 30,890.5 | 2.39 |
-| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.3 | 33,312.2 | 14,762.7 | 2.26 |
-| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.3 | 251,560.5 | 60,019.2 | 4.19 |
-| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.3 | 240,587.6 | 65,946.7 | 3.65 |
-| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.3 | 154,070.9 | 46,143.0 | 3.34 |
-| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.5 | 220,676.1 | 47,006.6 | 4.69 |
-| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.5 | 72,260.8 | 30,864.3 | 2.34 |
-| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.5 | 32,928.9 | 14,563.1 | 2.26 |
-| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.5 | 244,907.5 | 59,786.8 | 4.10 |
-| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.5 | 241,587.4 | 68,730.3 | 3.52 |
-| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.5 | 154,122.4 | 47,255.1 | 3.26 |
-| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@1 | 462,545.8 | 121,442.4 | 3.81 |
-| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@1 | 72,562.6 | 31,246.1 | 2.32 |
-| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@1 | 33,328.7 | 14,801.3 | 2.25 |
-| reconvergent | 1000000 | critical | 1% | hybrid_buckets@1 | 504,182.1 | 135,180.0 | 3.73 |
-| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@1 | 599,681.1 | 182,201.6 | 3.29 |
-| reconvergent | 1000000 | localized | 1% | hybrid_buckets@1 | 267,989.5 | 89,337.0 | 3.00 |
-| reconvergent | 1000000 | critical | 0.1% | level_buckets | 620,762.8 | 163,959.7 | 3.79 |
-| reconvergent | 1000000 | distributed | 0.1% | level_buckets | 72,797.7 | 30,818.2 | 2.36 |
-| reconvergent | 1000000 | localized | 0.1% | level_buckets | 33,070.3 | 14,595.3 | 2.27 |
-| reconvergent | 1000000 | critical | 1% | level_buckets | 709,406.4 | 197,975.0 | 3.58 |
-| reconvergent | 1000000 | distributed | 1% | level_buckets | 609,906.2 | 180,177.3 | 3.39 |
-| reconvergent | 1000000 | localized | 1% | level_buckets | 270,537.5 | 89,399.4 | 3.03 |
+| layered | 1000000 | critical | 0.1% | full recompute | 155,006.8 | 29,775.7 | 5.21 |
+| layered | 1000000 | distributed | 0.1% | full recompute | 155,047.9 | 29,707.8 | 5.22 |
+| layered | 1000000 | localized | 0.1% | full recompute | 155,000.7 | 29,743.3 | 5.21 |
+| layered | 1000000 | critical | 1% | full recompute | 154,657.6 | 29,686.3 | 5.21 |
+| layered | 1000000 | distributed | 1% | full recompute | 153,458.7 | 29,813.8 | 5.15 |
+| layered | 1000000 | localized | 1% | full recompute | 156,468.5 | 29,655.5 | 5.28 |
+| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.2 | 244,287.7 | 43,070.6 | 5.67 |
+| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.2 | 82,696.5 | 29,067.8 | 2.84 |
+| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.2 | 66,066.3 | 16,089.2 | 4.11 |
+| layered | 1000000 | critical | 1% | hybrid_buckets@0.2 | 269,486.4 | 57,891.9 | 4.65 |
+| layered | 1000000 | distributed | 1% | hybrid_buckets@0.2 | 268,808.5 | 68,308.6 | 3.94 |
+| layered | 1000000 | localized | 1% | hybrid_buckets@0.2 | 164,335.3 | 39,411.2 | 4.17 |
+| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.3 | 248,095.3 | 43,452.0 | 5.71 |
+| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.3 | 72,491.8 | 28,210.5 | 2.57 |
+| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.3 | 40,763.1 | 14,896.6 | 2.74 |
+| layered | 1000000 | critical | 1% | hybrid_buckets@0.3 | 273,312.2 | 57,501.7 | 4.75 |
+| layered | 1000000 | distributed | 1% | hybrid_buckets@0.3 | 266,635.4 | 68,811.1 | 3.87 |
+| layered | 1000000 | localized | 1% | hybrid_buckets@0.3 | 166,220.1 | 39,535.0 | 4.20 |
+| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.4 | 244,493.2 | 44,369.4 | 5.51 |
+| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.4 | 75,217.6 | 29,558.9 | 2.54 |
+| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.4 | 40,617.9 | 15,173.9 | 2.68 |
+| layered | 1000000 | critical | 1% | hybrid_buckets@0.4 | 270,535.5 | 58,062.7 | 4.66 |
+| layered | 1000000 | distributed | 1% | hybrid_buckets@0.4 | 274,478.4 | 69,456.5 | 3.95 |
+| layered | 1000000 | localized | 1% | hybrid_buckets@0.4 | 170,561.3 | 39,798.4 | 4.29 |
+| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.5 | 245,755.5 | 45,259.9 | 5.43 |
+| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.5 | 72,618.5 | 29,784.5 | 2.44 |
+| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.5 | 40,568.0 | 14,894.7 | 2.72 |
+| layered | 1000000 | critical | 1% | hybrid_buckets@0.5 | 266,752.8 | 58,414.9 | 4.57 |
+| layered | 1000000 | distributed | 1% | hybrid_buckets@0.5 | 269,322.5 | 70,001.9 | 3.85 |
+| layered | 1000000 | localized | 1% | hybrid_buckets@0.5 | 168,420.4 | 41,817.1 | 4.03 |
+| layered | 1000000 | critical | 0.1% | hybrid_buckets@0.7 | 250,894.0 | 47,467.0 | 5.29 |
+| layered | 1000000 | distributed | 0.1% | hybrid_buckets@0.7 | 71,916.1 | 28,076.8 | 2.56 |
+| layered | 1000000 | localized | 0.1% | hybrid_buckets@0.7 | 40,712.8 | 14,924.7 | 2.73 |
+| layered | 1000000 | critical | 1% | hybrid_buckets@0.7 | 269,393.5 | 59,184.9 | 4.55 |
+| layered | 1000000 | distributed | 1% | hybrid_buckets@0.7 | 287,839.1 | 75,636.6 | 3.81 |
+| layered | 1000000 | localized | 1% | hybrid_buckets@0.7 | 164,204.4 | 40,399.4 | 4.06 |
+| layered | 1000000 | critical | 0.1% | hybrid_buckets@1 | 493,606.4 | 107,689.8 | 4.58 |
+| layered | 1000000 | distributed | 0.1% | hybrid_buckets@1 | 77,230.5 | 29,250.2 | 2.64 |
+| layered | 1000000 | localized | 0.1% | hybrid_buckets@1 | 41,269.2 | 14,886.5 | 2.77 |
+| layered | 1000000 | critical | 1% | hybrid_buckets@1 | 528,768.6 | 118,031.6 | 4.48 |
+| layered | 1000000 | distributed | 1% | hybrid_buckets@1 | 568,467.7 | 159,914.0 | 3.55 |
+| layered | 1000000 | localized | 1% | hybrid_buckets@1 | 347,581.8 | 90,597.2 | 3.84 |
+| layered | 1000000 | critical | 0.1% | level_buckets | 647,814.5 | 149,682.2 | 4.33 |
+| layered | 1000000 | distributed | 0.1% | level_buckets | 73,721.3 | 28,543.1 | 2.58 |
+| layered | 1000000 | localized | 0.1% | level_buckets | 40,696.7 | 14,912.6 | 2.73 |
+| layered | 1000000 | critical | 1% | level_buckets | 733,821.5 | 177,782.5 | 4.13 |
+| layered | 1000000 | distributed | 1% | level_buckets | 600,579.2 | 163,889.5 | 3.66 |
+| layered | 1000000 | localized | 1% | level_buckets | 354,539.8 | 95,111.8 | 3.73 |
+| random | 1000000 | critical | 0.1% | full recompute | 168,226.8 | 47,321.4 | 3.55 |
+| random | 1000000 | distributed | 0.1% | full recompute | 167,611.2 | 47,276.2 | 3.55 |
+| random | 1000000 | localized | 0.1% | full recompute | 167,709.3 | 47,308.3 | 3.55 |
+| random | 1000000 | critical | 1% | full recompute | 167,563.9 | 47,307.0 | 3.54 |
+| random | 1000000 | distributed | 1% | full recompute | 168,575.4 | 47,394.7 | 3.56 |
+| random | 1000000 | localized | 1% | full recompute | 168,214.7 | 47,353.7 | 3.55 |
+| random | 1000000 | critical | 0.1% | hybrid_buckets@0.2 | 213,930.5 | 51,483.6 | 4.16 |
+| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.2 | 59,430.9 | 28,179.1 | 2.11 |
+| random | 1000000 | localized | 0.1% | hybrid_buckets@0.2 | 23,148.7 | 12,517.0 | 1.85 |
+| random | 1000000 | critical | 1% | hybrid_buckets@0.2 | 283,311.1 | 77,447.3 | 3.66 |
+| random | 1000000 | distributed | 1% | hybrid_buckets@0.2 | 252,173.3 | 79,668.0 | 3.17 |
+| random | 1000000 | localized | 1% | hybrid_buckets@0.2 | 198,157.8 | 56,144.2 | 3.53 |
+| random | 1000000 | critical | 0.1% | hybrid_buckets@0.3 | 212,645.0 | 52,799.5 | 4.03 |
+| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.3 | 55,781.2 | 27,409.3 | 2.04 |
+| random | 1000000 | localized | 0.1% | hybrid_buckets@0.3 | 20,168.7 | 11,811.6 | 1.71 |
+| random | 1000000 | critical | 1% | hybrid_buckets@0.3 | 285,376.2 | 81,056.2 | 3.52 |
+| random | 1000000 | distributed | 1% | hybrid_buckets@0.3 | 243,226.2 | 80,299.5 | 3.03 |
+| random | 1000000 | localized | 1% | hybrid_buckets@0.3 | 194,559.2 | 55,413.4 | 3.51 |
+| random | 1000000 | critical | 0.1% | hybrid_buckets@0.4 | 210,621.6 | 51,939.6 | 4.06 |
+| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.4 | 54,482.3 | 27,172.3 | 2.01 |
+| random | 1000000 | localized | 0.1% | hybrid_buckets@0.4 | 20,097.6 | 11,853.2 | 1.70 |
+| random | 1000000 | critical | 1% | hybrid_buckets@0.4 | 289,066.8 | 82,844.7 | 3.49 |
+| random | 1000000 | distributed | 1% | hybrid_buckets@0.4 | 237,319.7 | 81,395.1 | 2.92 |
+| random | 1000000 | localized | 1% | hybrid_buckets@0.4 | 192,775.4 | 55,683.2 | 3.46 |
+| random | 1000000 | critical | 0.1% | hybrid_buckets@0.5 | 211,316.0 | 52,992.0 | 3.99 |
+| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.5 | 54,335.1 | 27,110.5 | 2.00 |
+| random | 1000000 | localized | 0.1% | hybrid_buckets@0.5 | 20,098.7 | 11,761.2 | 1.71 |
+| random | 1000000 | critical | 1% | hybrid_buckets@0.5 | 291,995.9 | 85,538.8 | 3.41 |
+| random | 1000000 | distributed | 1% | hybrid_buckets@0.5 | 238,847.3 | 83,119.9 | 2.87 |
+| random | 1000000 | localized | 1% | hybrid_buckets@0.5 | 191,982.0 | 55,469.1 | 3.46 |
+| random | 1000000 | critical | 0.1% | hybrid_buckets@0.7 | 211,183.2 | 53,448.4 | 3.95 |
+| random | 1000000 | distributed | 0.1% | hybrid_buckets@0.7 | 54,615.9 | 27,199.9 | 2.01 |
+| random | 1000000 | localized | 0.1% | hybrid_buckets@0.7 | 20,106.4 | 11,828.9 | 1.70 |
+| random | 1000000 | critical | 1% | hybrid_buckets@0.7 | 297,704.1 | 90,456.9 | 3.29 |
+| random | 1000000 | distributed | 1% | hybrid_buckets@0.7 | 235,517.9 | 86,316.1 | 2.73 |
+| random | 1000000 | localized | 1% | hybrid_buckets@0.7 | 191,618.3 | 55,616.0 | 3.45 |
+| random | 1000000 | critical | 0.1% | hybrid_buckets@1 | 207,134.7 | 54,812.8 | 3.78 |
+| random | 1000000 | distributed | 0.1% | hybrid_buckets@1 | 54,534.0 | 27,190.1 | 2.01 |
+| random | 1000000 | localized | 0.1% | hybrid_buckets@1 | 20,236.7 | 11,795.6 | 1.72 |
+| random | 1000000 | critical | 1% | hybrid_buckets@1 | 305,163.0 | 100,958.5 | 3.02 |
+| random | 1000000 | distributed | 1% | hybrid_buckets@1 | 237,260.5 | 100,430.0 | 2.36 |
+| random | 1000000 | localized | 1% | hybrid_buckets@1 | 192,436.3 | 56,145.0 | 3.43 |
+| random | 1000000 | critical | 0.1% | level_buckets | 386,090.9 | 147,502.3 | 2.62 |
+| random | 1000000 | distributed | 0.1% | level_buckets | 54,506.8 | 27,194.2 | 2.00 |
+| random | 1000000 | localized | 0.1% | level_buckets | 20,161.2 | 11,790.2 | 1.71 |
+| random | 1000000 | critical | 1% | level_buckets | 477,492.5 | 192,557.5 | 2.48 |
+| random | 1000000 | distributed | 1% | level_buckets | 352,921.5 | 156,686.0 | 2.25 |
+| random | 1000000 | localized | 1% | level_buckets | 363,756.9 | 146,424.5 | 2.48 |
+| reconvergent | 1000000 | critical | 0.1% | full recompute | 156,496.0 | 32,643.5 | 4.79 |
+| reconvergent | 1000000 | distributed | 0.1% | full recompute | 154,889.0 | 32,733.4 | 4.73 |
+| reconvergent | 1000000 | localized | 0.1% | full recompute | 154,908.7 | 32,643.5 | 4.75 |
+| reconvergent | 1000000 | critical | 1% | full recompute | 155,014.5 | 32,591.4 | 4.76 |
+| reconvergent | 1000000 | distributed | 1% | full recompute | 156,647.6 | 32,710.0 | 4.79 |
+| reconvergent | 1000000 | localized | 1% | full recompute | 154,978.4 | 32,630.1 | 4.75 |
+| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.2 | 249,730.2 | 48,438.0 | 5.16 |
+| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.2 | 141,179.3 | 34,948.3 | 4.04 |
+| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.2 | 41,089.2 | 14,482.0 | 2.84 |
+| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.2 | 275,209.6 | 61,842.8 | 4.45 |
+| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.2 | 278,191.9 | 72,221.7 | 3.85 |
+| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.2 | 172,802.5 | 45,648.3 | 3.79 |
+| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.3 | 252,997.4 | 48,550.4 | 5.21 |
+| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.3 | 121,714.5 | 33,928.4 | 3.59 |
+| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.3 | 34,863.9 | 13,684.0 | 2.55 |
+| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.3 | 278,839.8 | 61,633.7 | 4.52 |
+| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.3 | 276,634.0 | 72,096.6 | 3.84 |
+| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.3 | 175,901.2 | 45,922.9 | 3.83 |
+| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.4 | 247,254.6 | 49,033.8 | 5.04 |
+| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.4 | 117,001.8 | 34,538.9 | 3.39 |
+| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.4 | 34,028.2 | 13,662.2 | 2.49 |
+| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.4 | 273,112.3 | 62,227.5 | 4.39 |
+| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.4 | 269,373.1 | 72,590.6 | 3.71 |
+| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.4 | 174,337.8 | 46,281.9 | 3.77 |
+| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.5 | 248,761.3 | 49,844.4 | 4.99 |
+| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.5 | 116,000.3 | 36,196.1 | 3.20 |
+| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.5 | 34,754.7 | 14,000.8 | 2.48 |
+| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.5 | 273,662.0 | 63,328.3 | 4.32 |
+| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.5 | 272,120.8 | 74,128.0 | 3.67 |
+| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.5 | 170,930.1 | 47,041.9 | 3.63 |
+| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@0.7 | 261,098.3 | 53,130.2 | 4.91 |
+| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@0.7 | 116,642.6 | 39,246.1 | 2.97 |
+| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@0.7 | 34,909.4 | 13,716.7 | 2.55 |
+| reconvergent | 1000000 | critical | 1% | hybrid_buckets@0.7 | 279,371.2 | 63,946.9 | 4.37 |
+| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@0.7 | 297,459.1 | 84,561.2 | 3.52 |
+| reconvergent | 1000000 | localized | 1% | hybrid_buckets@0.7 | 176,334.6 | 48,720.4 | 3.62 |
+| reconvergent | 1000000 | critical | 0.1% | hybrid_buckets@1 | 481,830.0 | 119,356.8 | 4.04 |
+| reconvergent | 1000000 | distributed | 0.1% | hybrid_buckets@1 | 119,597.6 | 40,664.1 | 2.94 |
+| reconvergent | 1000000 | localized | 0.1% | hybrid_buckets@1 | 33,249.6 | 13,634.7 | 2.44 |
+| reconvergent | 1000000 | critical | 1% | hybrid_buckets@1 | 509,054.3 | 129,541.1 | 3.93 |
+| reconvergent | 1000000 | distributed | 1% | hybrid_buckets@1 | 575,863.9 | 169,613.5 | 3.40 |
+| reconvergent | 1000000 | localized | 1% | hybrid_buckets@1 | 290,306.3 | 93,134.2 | 3.12 |
+| reconvergent | 1000000 | critical | 0.1% | level_buckets | 645,038.1 | 162,261.3 | 3.98 |
+| reconvergent | 1000000 | distributed | 0.1% | level_buckets | 117,009.1 | 39,490.1 | 2.96 |
+| reconvergent | 1000000 | localized | 0.1% | level_buckets | 34,727.6 | 13,779.2 | 2.52 |
+| reconvergent | 1000000 | critical | 1% | level_buckets | 730,796.2 | 193,813.6 | 3.77 |
+| reconvergent | 1000000 | distributed | 1% | level_buckets | 560,481.1 | 168,742.0 | 3.32 |
+| reconvergent | 1000000 | localized | 1% | level_buckets | 292,311.1 | 90,617.4 | 3.23 |
 
 ## Experiment H — dense_fraction sweep
 
-Incremental time per dense_fraction (µs, edits excluded where apply_us is recorded); level_buckets never sweeps; full = serial full recompute.
+Incremental time per dense_fraction (or fraction/exit; µs, edits excluded where apply_us is recorded); level_buckets never sweeps; full = serial full recompute.
 
-| topology | nodes | repr | dist | ratio | threads | level_buckets | hybrid_buckets@0.1 | hybrid_buckets@0.2 | hybrid_buckets@0.3 | hybrid_buckets@0.5 | hybrid_buckets@1 | full |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| layered | 1000000 | csr | critical | 0.1% | 1 | 624,712.0 | 213,794.9 | 212,271.2 | 212,637.9 | 221,265.2 | 427,206.7 | 152,797.1 |
-| layered | 1000000 | csr | critical | 1% | 1 | 687,979.3 | 221,399.0 | 221,551.5 | 221,991.9 | 229,119.4 | 435,275.0 | 152,793.3 |
-| layered | 1000000 | csr | distributed | 0.1% | 1 | 57,039.4 | 157,226.0 | 82,804.6 | 57,121.9 | 56,888.5 | 56,793.1 | 153,296.6 |
-| layered | 1000000 | csr | distributed | 1% | 1 | 579,816.4 | 219,568.6 | 219,472.0 | 218,271.3 | 220,349.0 | 471,776.1 | 152,842.3 |
-| layered | 1000000 | csr | localized | 0.1% | 1 | 37,579.7 | 99,523.2 | 96,825.5 | 37,609.4 | 37,493.5 | 37,360.6 | 153,480.1 |
-| layered | 1000000 | csr | localized | 1% | 1 | 223,898.5 | 128,854.9 | 128,822.4 | 128,778.6 | 127,851.5 | 223,302.2 | 153,414.3 |
-| layered | 1000000 | csr_level | critical | 0.1% | 1 | 155,533.3 | 38,487.7 | 38,498.4 | 38,764.6 | 40,494.5 | 107,907.5 | 29,271.8 |
-| layered | 1000000 | csr_level | critical | 1% | 1 | 169,512.4 | 38,536.5 | 38,531.0 | 38,586.4 | 39,414.5 | 106,878.4 | 29,332.2 |
-| layered | 1000000 | csr_level | distributed | 0.1% | 1 | 24,913.0 | 30,454.5 | 24,083.7 | 24,806.7 | 25,589.7 | 25,575.4 | 29,293.2 |
-| layered | 1000000 | csr_level | distributed | 1% | 1 | 156,797.8 | 43,803.1 | 43,894.1 | 44,209.0 | 46,095.7 | 130,130.7 | 29,348.1 |
-| layered | 1000000 | csr_level | localized | 0.1% | 1 | 14,884.4 | 18,086.5 | 17,904.7 | 14,960.3 | 15,277.7 | 14,892.8 | 29,238.6 |
-| layered | 1000000 | csr_level | localized | 1% | 1 | 66,875.3 | 28,078.9 | 27,943.9 | 28,060.6 | 28,524.7 | 67,043.3 | 29,201.3 |
-| random | 1000000 | csr | critical | 0.1% | 1 | 380,899.9 | 225,875.5 | 190,494.0 | 188,190.5 | 188,190.2 | 192,129.6 | 168,241.1 |
-| random | 1000000 | csr | critical | 1% | 1 | 457,229.6 | 237,304.1 | 237,374.7 | 237,587.9 | 251,996.3 | 272,879.1 | 168,047.7 |
-| random | 1000000 | csr | distributed | 0.1% | 1 | 25,807.5 | 36,704.1 | 28,202.5 | 25,421.3 | 25,796.4 | 25,791.4 | 169,855.5 |
-| random | 1000000 | csr | distributed | 1% | 1 | 191,930.0 | 195,524.3 | 192,690.1 | 192,266.0 | 198,162.8 | 194,342.4 | 169,920.7 |
-| random | 1000000 | csr | localized | 0.1% | 1 | 303,071.4 | 139,907.9 | 138,726.2 | 139,724.8 | 139,770.0 | 304,972.1 | 168,175.4 |
-| random | 1000000 | csr | localized | 1% | 1 | 344,376.3 | 165,612.5 | 160,625.1 | 157,725.6 | 157,544.8 | 157,543.5 | 169,824.3 |
-| random | 1000000 | csr_level | critical | 0.1% | 1 | 146,383.9 | 52,533.2 | 45,989.7 | 46,805.6 | 49,196.9 | 52,454.0 | 46,879.7 |
-| random | 1000000 | csr_level | critical | 1% | 1 | 180,043.3 | 57,313.9 | 56,739.8 | 56,755.4 | 69,712.6 | 85,110.5 | 46,765.8 |
-| random | 1000000 | csr_level | distributed | 0.1% | 1 | 14,684.7 | 17,582.2 | 15,321.8 | 14,660.8 | 14,740.5 | 14,687.4 | 46,824.0 |
-| random | 1000000 | csr_level | distributed | 1% | 1 | 84,228.0 | 54,032.9 | 54,491.9 | 57,135.4 | 73,519.1 | 83,574.7 | 46,831.5 |
-| random | 1000000 | csr_level | localized | 0.1% | 1 | 118,599.7 | 34,042.5 | 33,725.8 | 33,683.8 | 34,321.5 | 117,541.4 | 46,656.9 |
-| random | 1000000 | csr_level | localized | 1% | 1 | 130,647.9 | 40,101.8 | 38,025.7 | 37,944.4 | 38,141.8 | 38,291.7 | 46,652.4 |
-| reconvergent | 1000000 | csr | critical | 0.1% | 1 | 619,070.1 | 215,487.8 | 213,480.6 | 217,881.7 | 218,988.9 | 460,860.2 | 154,368.3 |
-| reconvergent | 1000000 | csr | critical | 1% | 1 | 693,074.7 | 226,056.5 | 225,239.4 | 234,990.8 | 228,675.7 | 487,768.7 | 154,458.6 |
-| reconvergent | 1000000 | csr | distributed | 0.1% | 1 | 71,072.5 | 163,127.8 | 125,394.2 | 71,966.3 | 70,553.9 | 70,841.6 | 154,772.9 |
-| reconvergent | 1000000 | csr | distributed | 1% | 1 | 593,386.4 | 228,190.3 | 219,454.6 | 223,666.0 | 225,137.3 | 583,183.1 | 155,919.0 |
-| reconvergent | 1000000 | csr | localized | 0.1% | 1 | 31,566.3 | 110,099.0 | 63,252.5 | 31,804.1 | 31,454.9 | 31,809.5 | 157,798.6 |
-| reconvergent | 1000000 | csr | localized | 1% | 1 | 256,238.8 | 142,176.0 | 136,856.1 | 139,480.5 | 139,953.8 | 253,764.2 | 156,309.5 |
-| reconvergent | 1000000 | csr_level | critical | 0.1% | 1 | 162,270.7 | 42,726.8 | 43,293.3 | 43,348.0 | 45,323.6 | 119,709.7 | 32,518.5 |
-| reconvergent | 1000000 | csr_level | critical | 1% | 1 | 181,936.3 | 43,262.3 | 43,745.4 | 43,864.4 | 44,020.3 | 119,026.0 | 32,887.1 |
-| reconvergent | 1000000 | csr_level | distributed | 0.1% | 1 | 29,058.5 | 34,427.4 | 32,709.3 | 29,130.2 | 29,112.0 | 29,448.3 | 32,752.1 |
-| reconvergent | 1000000 | csr_level | distributed | 1% | 1 | 163,668.4 | 48,956.6 | 48,802.1 | 49,362.7 | 52,278.4 | 165,192.7 | 32,621.4 |
-| reconvergent | 1000000 | csr_level | localized | 0.1% | 1 | 13,295.6 | 21,297.5 | 15,849.8 | 13,461.3 | 13,273.5 | 13,484.9 | 32,762.9 |
-| reconvergent | 1000000 | csr_level | localized | 1% | 1 | 77,752.7 | 34,196.2 | 34,159.0 | 34,514.5 | 35,621.5 | 77,512.0 | 32,680.4 |
+| topology | nodes | repr | dist | ratio | threads | level_buckets | hybrid_buckets@0.2 | hybrid_buckets@0.3 | hybrid_buckets@0.4 | hybrid_buckets@0.5 | hybrid_buckets@0.7 | hybrid_buckets@1 | full |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| layered | 1000000 | csr | critical | 0.1% | 1 | 646,110.8 | 242,584.8 | 246,395.1 | 242,778.4 | 244,031.9 | 249,255.2 | 491,877.7 | 155,006.8 |
+| layered | 1000000 | csr | critical | 1% | 1 | 717,483.0 | 253,090.8 | 256,756.9 | 254,093.8 | 250,397.8 | 253,201.5 | 511,862.0 | 154,657.6 |
+| layered | 1000000 | csr | distributed | 0.1% | 1 | 71,975.9 | 80,974.1 | 70,759.3 | 73,498.5 | 70,889.5 | 70,190.5 | 75,430.6 | 155,047.9 |
+| layered | 1000000 | csr | distributed | 1% | 1 | 584,041.6 | 252,400.3 | 250,055.0 | 257,776.8 | 252,761.2 | 271,335.3 | 551,370.4 | 153,458.7 |
+| layered | 1000000 | csr | localized | 0.1% | 1 | 39,211.6 | 64,605.7 | 39,267.4 | 39,150.6 | 39,107.3 | 39,229.4 | 39,739.9 | 155,000.7 |
+| layered | 1000000 | csr | localized | 1% | 1 | 340,280.3 | 150,323.6 | 151,965.2 | 156,380.0 | 154,180.5 | 150,144.8 | 333,449.4 | 156,468.5 |
+| layered | 1000000 | csr_level | critical | 0.1% | 1 | 147,978.2 | 41,376.8 | 41,745.3 | 42,647.9 | 43,542.1 | 45,784.9 | 106,001.3 | 29,775.7 |
+| layered | 1000000 | csr_level | critical | 1% | 1 | 161,625.9 | 41,848.0 | 41,608.7 | 41,965.9 | 42,169.3 | 43,284.7 | 102,090.5 | 29,686.3 |
+| layered | 1000000 | csr_level | distributed | 0.1% | 1 | 26,777.0 | 27,308.9 | 26,468.5 | 27,790.7 | 28,024.4 | 26,326.7 | 27,438.4 | 29,707.8 |
+| layered | 1000000 | csr_level | distributed | 1% | 1 | 147,109.1 | 51,670.3 | 52,259.1 | 52,701.6 | 53,339.0 | 59,032.4 | 143,282.0 | 29,813.8 |
+| layered | 1000000 | csr_level | localized | 0.1% | 1 | 13,755.8 | 14,929.3 | 13,742.4 | 13,997.4 | 13,735.6 | 13,763.4 | 13,691.9 | 29,743.3 |
+| layered | 1000000 | csr_level | localized | 1% | 1 | 84,495.3 | 28,837.7 | 29,010.2 | 29,089.6 | 31,110.6 | 29,955.8 | 79,549.5 | 29,655.5 |
+| random | 1000000 | csr | critical | 0.1% | 1 | 384,386.9 | 212,250.3 | 210,941.1 | 208,899.0 | 209,640.9 | 209,459.9 | 205,435.3 | 168,226.8 |
+| random | 1000000 | csr | critical | 1% | 1 | 461,054.1 | 266,995.1 | 269,040.4 | 272,589.8 | 275,622.0 | 281,299.6 | 288,680.6 | 167,563.9 |
+| random | 1000000 | csr | distributed | 0.1% | 1 | 52,743.6 | 57,672.5 | 54,017.9 | 52,718.3 | 52,538.9 | 52,855.0 | 52,778.6 | 167,611.2 |
+| random | 1000000 | csr | distributed | 1% | 1 | 336,137.2 | 235,430.8 | 226,399.3 | 220,480.9 | 221,718.2 | 218,755.0 | 220,412.7 | 168,575.4 |
+| random | 1000000 | csr | localized | 0.1% | 1 | 18,700.2 | 21,708.8 | 18,729.7 | 18,622.6 | 18,628.2 | 18,653.4 | 18,787.1 | 167,709.3 |
+| random | 1000000 | csr | localized | 1% | 1 | 350,181.1 | 184,570.2 | 180,901.4 | 179,192.6 | 178,155.0 | 178,115.8 | 178,842.3 | 168,214.7 |
+| random | 1000000 | csr_level | critical | 0.1% | 1 | 145,923.9 | 49,909.8 | 51,234.8 | 50,360.8 | 51,421.6 | 51,867.3 | 53,229.4 | 47,321.4 |
+| random | 1000000 | csr_level | critical | 1% | 1 | 177,688.9 | 62,576.4 | 66,150.5 | 67,986.4 | 70,712.0 | 75,513.4 | 86,074.8 | 47,307.0 |
+| random | 1000000 | csr_level | distributed | 0.1% | 1 | 25,395.8 | 26,392.3 | 25,573.9 | 25,369.8 | 25,301.9 | 25,410.4 | 25,406.6 | 47,276.2 |
+| random | 1000000 | csr_level | distributed | 1% | 1 | 139,840.9 | 62,917.2 | 63,139.2 | 64,592.5 | 66,199.4 | 69,452.1 | 83,612.2 | 47,394.7 |
+| random | 1000000 | csr_level | localized | 0.1% | 1 | 10,357.9 | 11,100.1 | 10,377.6 | 10,411.5 | 10,318.6 | 10,395.6 | 10,358.9 | 47,308.3 |
+| random | 1000000 | csr_level | localized | 1% | 1 | 133,236.9 | 42,990.1 | 42,238.0 | 42,368.4 | 42,292.2 | 42,440.2 | 42,927.3 | 47,353.7 |
+| reconvergent | 1000000 | csr | critical | 0.1% | 1 | 643,328.2 | 247,994.1 | 251,282.9 | 245,552.6 | 247,053.7 | 259,383.0 | 480,137.4 | 156,496.0 |
+| reconvergent | 1000000 | csr | critical | 1% | 1 | 714,543.5 | 258,663.2 | 262,514.5 | 256,825.9 | 257,400.8 | 263,138.1 | 492,853.9 | 155,014.5 |
+| reconvergent | 1000000 | csr | distributed | 0.1% | 1 | 115,283.2 | 139,456.3 | 119,927.8 | 115,266.4 | 114,281.0 | 114,913.4 | 117,878.7 | 154,889.0 |
+| reconvergent | 1000000 | csr | distributed | 1% | 1 | 543,912.1 | 261,637.2 | 259,907.2 | 252,900.0 | 255,653.0 | 280,913.5 | 558,828.2 | 156,647.6 |
+| reconvergent | 1000000 | csr | localized | 0.1% | 1 | 33,254.4 | 39,613.1 | 33,342.8 | 32,555.7 | 33,273.2 | 33,443.4 | 31,783.4 | 154,908.7 |
+| reconvergent | 1000000 | csr | localized | 1% | 1 | 278,174.5 | 158,718.6 | 161,380.6 | 159,954.3 | 156,780.1 | 162,212.1 | 276,269.1 | 154,978.4 |
+| reconvergent | 1000000 | csr_level | critical | 0.1% | 1 | 160,573.1 | 46,753.7 | 46,853.5 | 47,354.6 | 48,131.5 | 51,452.5 | 117,635.4 | 32,643.5 |
+| reconvergent | 1000000 | csr_level | critical | 1% | 1 | 178,019.2 | 46,062.1 | 45,785.2 | 46,525.4 | 47,193.7 | 48,233.2 | 113,741.9 | 32,591.4 |
+| reconvergent | 1000000 | csr_level | distributed | 0.1% | 1 | 37,723.0 | 33,193.4 | 32,151.2 | 32,779.5 | 34,433.2 | 37,482.2 | 38,858.9 | 32,733.4 |
+| reconvergent | 1000000 | csr_level | distributed | 1% | 1 | 152,160.9 | 55,624.6 | 55,032.4 | 56,031.0 | 57,176.5 | 68,065.5 | 152,651.4 | 32,710.0 |
+| reconvergent | 1000000 | csr_level | localized | 0.1% | 1 | 12,502.0 | 13,187.0 | 12,396.6 | 12,375.6 | 12,720.7 | 12,435.4 | 12,340.7 | 32,643.5 |
+| reconvergent | 1000000 | csr_level | localized | 1% | 1 | 78,849.7 | 33,926.8 | 34,144.5 | 34,460.5 | 35,037.5 | 37,125.4 | 81,364.6 | 32,630.1 |
 
 ## Memory and noise
 
@@ -243,9 +261,9 @@ peak_rss_bytes is process-wide (the whole run, incl. reference engine and both r
 
 | topology | nodes | peak RSS MiB |
 |---|---|---|
-| layered | 1000000 | 623.9 |
-| random | 1000000 | 640.9 |
-| reconvergent | 1000000 | 631.7 |
+| layered | 1000000 | 640.2 |
+| random | 1000000 | 649.2 |
+| reconvergent | 1000000 | 638.5 |
 
-3 configuration(s) with CV > 10% (median > 100 µs): reconvergent/1000000/csr/incremental/hybrid_buckets@0.2/t1; reconvergent/1000000/csr_level/incremental/hybrid_buckets@0.3/t1; random/1000000/csr_level/incremental/hybrid_buckets@0.1/t1
+7 configuration(s) with CV > 10% (median > 100 µs): layered/1000000/csr_level/incremental/level_buckets/t1; layered/1000000/csr_level/full_recompute/pull/t1; layered/1000000/csr_level/incremental/level_buckets/t1; layered/1000000/csr/incremental/hybrid_buckets@0.5/t1; reconvergent/1000000/csr/incremental/hybrid_buckets@0.2/t1; random/1000000/csr/incremental/hybrid_buckets@0.4/t1; random/1000000/csr/incremental/hybrid_buckets@0.5/t1
 
