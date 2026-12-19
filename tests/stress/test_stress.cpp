@@ -163,7 +163,8 @@ TEST(incremental_storm_on_dense_graph) {
   for (NodeId i = 0; i < 300; ++i)
     for (NodeId j = i + 1; j < 300; ++j)
       if (rng.unit() < 0.2) el.edges.push_back({i, j, 1 + 9 * rng.unit()});
-  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets, IncMode::ParallelBuckets}) {
+  for (IncMode mode : {IncMode::Conservative, IncMode::EarlyStop, IncMode::LevelBuckets, IncMode::ParallelBuckets,
+                       IncMode::HybridBuckets, IncMode::ParallelHybrid}) {
     EdgeList cur = el;
     CsrGraph g(cur);
     const TimingConstraints c{.default_required = 200};

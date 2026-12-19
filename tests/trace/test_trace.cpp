@@ -25,7 +25,7 @@ void expect_pass(const TraceResult& r) {
 std::string random_trace(std::uint64_t seed) {
   Rng rng(seed);
   const char* kinds[] = {"layered", "reconvergent", "random", "chain"};
-  const char* modes[] = {"early_stop", "level_buckets", "conservative"};
+  const char* modes[] = {"early_stop", "level_buckets", "hybrid_buckets", "conservative"};
   const EdgeList el = generate({.kind = kinds[seed % 4],
                                 .nodes = static_cast<NodeId>(30 + rng.uniform(0, 300)),
                                 .seed = seed,

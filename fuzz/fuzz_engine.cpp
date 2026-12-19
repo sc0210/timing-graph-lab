@@ -3,7 +3,8 @@
 //   1. checks every engine variant against the reference engine (tests/engine_check.hpp),
 //   2. replays the edits through the incremental timer, alternating modes, and checks the
 //      result against the reference after every update. A second timer runs the same edits
-//      in LevelBuckets mode and a third in ParallelBuckets mode.
+//      in LevelBuckets or HybridBuckets mode and a third in ParallelBuckets or ParallelHybrid
+//      mode, chosen per round; hybrid modes sweep levels holding >= 0, 1/4 or 1/2 of their nodes.
 // A mismatch aborts with a description, so libFuzzer saves the input as a crash.
 #include <cstdint>
 #include <cstdio>
@@ -72,6 +73,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   CsrGraph parallel_graph(el);
   IncrementalTimer parallel_timer(parallel_graph, c);
   parallel_timer.set_parallel_grain(1);
+  const double fraction = in.range(0, 2) / 4.0;
+  bucket_timer.set_dense_fraction(fraction);
+  parallel_timer.set_dense_fraction(fraction);
+  const double stop = in.range(0, 3) / 4.0;
+  bucket_timer.set_dense_exit(stop);
+  parallel_timer.set_dense_exit(stop);
   const std::uint32_t rounds = in.range(0, 12);
   for (std::uint32_t round = 0; round < rounds; ++round) {
     const std::uint32_t batch = in.range(1, 6);
@@ -84,15 +91,16 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
       parallel_timer.set_edge_delay(e, d);
     }
     timer.update(in.flag() ? IncMode::Conservative : IncMode::EarlyStop);
-    bucket_timer.update(IncMode::LevelBuckets);
-    parallel_timer.update(IncMode::ParallelBuckets, &pools.spin);
+    const bool hybrid = in.flag();
+    bucket_timer.update(hybrid ? IncMode::HybridBuckets : IncMode::LevelBuckets);
+    parallel_timer.update(hybrid ? IncMode::ParallelHybrid : IncMode::ParallelBuckets, &pools.spin);
     const TimingState ref = *oracle::reference_engine(el, c);
     for (const IncrementalTimer* t : {&timer, &bucket_timer, &parallel_timer}) {
       const CompareResult r = compare_timing(t->state(), ref);
       if (!r.pass)
         report(t == &timer          ? "incremental"
-               : t == &bucket_timer ? "incremental/level_buckets"
-                                    : "incremental/parallel_buckets",
+               : t == &bucket_timer ? (hybrid ? "incremental/hybrid_buckets" : "incremental/level_buckets")
+                                    : (hybrid ? "incremental/parallel_hybrid" : "incremental/parallel_buckets"),
                std::to_string(r.mismatches) + " mismatching value(s)");
     }
   }
