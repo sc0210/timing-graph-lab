@@ -122,7 +122,7 @@ void usage() {
                          parallel_* run once per --threads value; the first one
                          adds a parallel full recompute
   --dense-fraction X     hybrid_*: sweep a whole level when its bucket holds at
-                         least X of it, or auto = 0.5 on csr, 0.3 on csr_level (auto)
+                         least X of it, or auto = 0.4 on csr, 0.3 on csr_level (auto)
   --dense-exit X         hybrid_*: stop a sweep after a level where fewer than X
                          of its nodes changed; 0 never stops early     (0.1)
   --insert-ratio R       edges inserted in the structure phase, x|E|   (0.01)
@@ -755,7 +755,7 @@ UpdateSet make_update_set(const EdgeList& el, const Options& o, const TimingStat
 // Experiment H (leave-one-seed-out over three seeds; results/i5-10500T-hybrid/README.md).
 double dense_fraction_for(const Options& o, const std::string& repr) {
   if (o.dense_fraction >= 0) return o.dense_fraction;
-  return repr == "csr_level" ? 0.3 : 0.5;
+  return repr == "csr_level" ? 0.3 : 0.4;
 }
 
 // `input` and `input_ref` select the update sets (by edge id, which relabeling keeps), so every
