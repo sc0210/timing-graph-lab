@@ -38,11 +38,20 @@ def load(paths):
         fields = dict(kv.split("=", 1) for kv in r["notes"].split(";") if "=" in kv)
         r["apply_us"] = float(fields["apply_us"]) if "apply_us" in fields else None
         r["dense_fraction"] = fields.get("dense_fraction")
-    # A dense-fraction sweep: keep each fraction apart as algorithm@fraction.
-    if len({r["dense_fraction"] for r in rows if r["dense_fraction"]}) > 1:
+        r["dense_exit"] = fields.get("dense_exit")
+
+    # A sweep over hybrid settings: when one representation has several, keep them apart as
+    # algorithm@fraction, plus /exit when the exits differ too.
+    def several(key):
+        per_repr = defaultdict(set)
         for r in rows:
-            if r["dense_fraction"]:
-                r["algorithm"] += "@" + r["dense_fraction"]
+            if r[key]:
+                per_repr[r["representation"]].add(r[key])
+        return any(len(v) > 1 for v in per_repr.values())
+    by_fraction, by_exit = several("dense_fraction"), several("dense_exit")
+    for r in rows:
+        if r["dense_fraction"] and (by_fraction or by_exit):
+            r["algorithm"] += "@" + r["dense_fraction"] + ("/" + r["dense_exit"] if by_exit else "")
     return rows
 
 
@@ -168,7 +177,8 @@ def hybrid_section(S):
     full_alg = "level_parallel_spin_merged"
     md = ["## Experiment H — hybrid incremental update (sweep dense levels)", "",
           "hybrid = level buckets, but a level whose bucket holds >= dense_fraction of it is evaluated whole and "
-          "changed nodes queue nothing until the sweep has passed every level they feed. speedup = buckets / hybrid; "
+          "changed nodes queue nothing until the sweep has passed every level they feed, or until a level changes fewer "
+          "than dense_exit of its nodes: then they queue their dependents past it. speedup = buckets / hybrid; "
           "vs best full = fastest full recompute (serial, or parallel at the same thread count) / hybrid. The "
           "incremental time includes applying the edge-delay edits; 'vs full, edits excluded' subtracts that part "
           "(apply_us), which a full recompute after the same edits also has to pay.", ""]
@@ -195,9 +205,12 @@ def hybrid_section(S):
 
 def fraction_section(S):
     """Experiment H, dense_fraction sweep: hybrid_buckets@<fraction> next to level_buckets and full."""
-    algs = sorted({k[5] for k in S if "@" in k[5]}, key=lambda a: (a.split("@")[0], float(a.split("@")[1])))
+    def order(a):
+        name, setting = a.split("@")
+        return (name, *map(float, setting.split("/")))
+    algs = sorted({k[5] for k in S if "@" in k[5]}, key=order)
     md = ["## Experiment H — dense_fraction sweep", "",
-          "Incremental time per dense_fraction (µs, edits excluded where apply_us is recorded); "
+          "Incremental time per dense_fraction (or fraction/exit; µs, edits excluded where apply_us is recorded); "
           "level_buckets never sweeps; full = serial full recompute.", ""]
     body = []
     for (topo, n, f, rep, dist, ratio, t) in sorted({(k[0], k[1], k[2], k[3], k[8], k[7], k[6]) for k in S

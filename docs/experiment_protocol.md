@@ -66,10 +66,12 @@ Derived quantities:
   `full_recompute` / `level_parallel_spin_merged` row on the same pool: arrival, required and slack
   with the cached levels, so pool start and levelization are in neither number.
 - `hybrid_buckets` and `parallel_hybrid` produce the same values and changed nodes as `level_buckets`,
-  but evaluate whole levels once a bucket holds `--dense-fraction` (default 0.3) of its level, so
-  they evaluate more nodes. `parallel_hybrid` runs like `parallel_buckets`; when both are in one run,
-  only the first parallel mode adds the parallel `full_recompute` rows. Hybrid rows record the
-  fraction in `notes` (`dense_fraction`).
+  but evaluate whole levels once a bucket holds `--dense-fraction` of its level (default `auto`: 0.5
+  on `csr`, 0.3 on `csr_level`), so they evaluate more nodes. A sweep stops after a level where fewer
+  than `--dense-exit` (default 0.1) of the nodes changed. `parallel_hybrid` runs like
+  `parallel_buckets`; when both are in one run, only the first parallel mode adds the parallel
+  `full_recompute` rows. Hybrid rows record both settings in `notes` (`dense_fraction`,
+  `dense_exit`).
 - A `full_recompute` row does not include applying the edits, an `incremental` row does. `apply_us`
   lets an analysis compare both ways; Experiment H reports both.
 - `level_buckets` evaluates exactly the same nodes as `early_stop`; only the queue differs

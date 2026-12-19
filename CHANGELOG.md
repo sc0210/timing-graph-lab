@@ -61,9 +61,11 @@ are listed under **Changed**, because they break comparability with earlier resu
   between threads, with a parallel full recompute as baseline, `configs/parallel_incremental.json`
   and an "Experiment G" table in `analyze_results.py`.
 - `--inc-mode hybrid_buckets,parallel_hybrid` (`IncMode::HybridBuckets`, `IncMode::ParallelHybrid`):
-  level buckets that evaluate a whole level once its bucket holds `--dense-fraction` of it (0.3)
-  and then sweep, without queuing, up to the farthest level the changed nodes feed. Same values
-  and changed nodes as `level_buckets`. `configs/hybrid_incremental.json`,
+  level buckets that evaluate a whole level once its bucket holds `--dense-fraction` of it
+  (`auto`: 0.5 on `csr`, 0.3 on `csr_level`) and then sweep, without queuing, up to the farthest
+  level the changed nodes feed. A sweep stops early after a level where fewer than `--dense-exit`
+  (0.1) of the nodes changed, and the nodes it changed queue their dependents past that level.
+  Same values and changed nodes as `level_buckets`. `configs/hybrid_incremental.json`,
   `configs/hybrid_fraction.json`, "Experiment H" sections in `analyze_results.py`, and traces
   accept `update hybrid_buckets`.
 - Incremental rows record the time spent applying the edits as `apply_us` in `notes`; it stays

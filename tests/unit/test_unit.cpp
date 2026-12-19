@@ -244,24 +244,28 @@ TEST(T11c_hybrid_sweep_reaches_past_unchanged_levels) {
   const TimingConstraints c{.default_required = 300};
   LevelPool pool(2);
   for (IncMode mode : {IncMode::HybridBuckets, IncMode::ParallelHybrid})
-    for (double fraction : {0.0, 0.5, 2.0}) {
-      CsrGraph g(el), gb(el);
-      IncrementalTimer t(g, c), b(gb, c);
-      t.set_dense_fraction(fraction);
-      t.set_parallel_grain(1);
-      t.set_edge_delay(0, 60);
-      b.set_edge_delay(0, 60);
-      const auto st = t.update(mode, &pool), sb = b.update(IncMode::LevelBuckets);
-      CHECK_EQ(t.state().at[2], 100.0);
-      CHECK_EQ(t.state().at[4], 110.0);
-      CHECK(bit_equal(t.state(), b.state()));
-      CHECK(bit_equal(t.state(), full_sta(g, c)));
-      CHECK_EQ(st.at_changed, sb.at_changed);
-      CHECK_EQ(st.rt_changed, sb.rt_changed);
-      CHECK_EQ(st.changed_nodes, sb.changed_nodes);
-      // Every level from 1 to 4 is one node wide, so even fraction 0.5 sweeps 1, 2, 3, 4.
-      CHECK_EQ(st.forward_evals, fraction > 1 ? sb.forward_evals : 4u);
-    }
+    for (double fraction : {0.0, 0.5, 2.0})
+      for (double stop : {0.0, 0.1}) {
+        CsrGraph g(el), gb(el);
+        IncrementalTimer t(g, c), b(gb, c);
+        t.set_dense_fraction(fraction);
+        t.set_dense_exit(stop);
+        t.set_parallel_grain(1);
+        t.set_edge_delay(0, 60);
+        b.set_edge_delay(0, 60);
+        const auto st = t.update(mode, &pool), sb = b.update(IncMode::LevelBuckets);
+        CHECK_EQ(t.state().at[2], 100.0);
+        CHECK_EQ(t.state().at[4], 110.0);
+        CHECK(bit_equal(t.state(), b.state()));
+        CHECK(bit_equal(t.state(), full_sta(g, c)));
+        CHECK_EQ(st.at_changed, sb.at_changed);
+        CHECK_EQ(st.rt_changed, sb.rt_changed);
+        CHECK_EQ(st.changed_nodes, sb.changed_nodes);
+        // Every level from 1 to 4 is one node wide, so even fraction 0.5 starts a sweep at 1. Without
+        // an early exit it sweeps 1, 2, 3, 4. With one it stops after level 2, where nothing changed,
+        // and node 1 queues node 4, its only dependent past level 2: 1, 2, 4.
+        CHECK_EQ(st.forward_evals, fraction > 1 ? sb.forward_evals : stop > 0 ? 3u : 4u);
+      }
 }
 
 TEST(T12a_run_all_runs_once_per_thread_and_mixes_with_run) {

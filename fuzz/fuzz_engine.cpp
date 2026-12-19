@@ -76,6 +76,9 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
   const double fraction = in.range(0, 2) / 4.0;
   bucket_timer.set_dense_fraction(fraction);
   parallel_timer.set_dense_fraction(fraction);
+  const double stop = in.range(0, 3) / 4.0;
+  bucket_timer.set_dense_exit(stop);
+  parallel_timer.set_dense_exit(stop);
   const std::uint32_t rounds = in.range(0, 12);
   for (std::uint32_t round = 0; round < rounds; ++round) {
     const std::uint32_t batch = in.range(1, 6);

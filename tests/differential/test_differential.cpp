@@ -139,6 +139,7 @@ TEST(incremental_matches_reference_after_random_edits) {
         LevelPool pool(3);
         t.set_parallel_grain(4);
         t.set_dense_fraction(seed % 2 ? 0.1 : 0.0);  // hybrid modes: sweep often, or always
+        t.set_dense_exit(seed % 3 * 0.25);           // never stop early, or at a quarter or half
         Rng rng(seed + 99);
         for (int round = 0; round < 30; ++round) {
           const int batch = round % 3 == 0 ? 8 : 1;
@@ -198,40 +199,43 @@ TEST(bucket_modes_evaluate_the_same_nodes_as_early_stop) {
 
 TEST(hybrid_modes_change_the_same_nodes_as_level_buckets) {
   for (const char* kind : kKinds)
-    for (double fraction : {0.0, 0.05, 0.3, 2.0}) {
-      const EdgeList el = generate({.kind = kind, .nodes = 5000, .seed = 8, .fanout = 2.5, .layers = 60});
-      CsrGraph g1(el), g2(el), g3(el);
-      IncrementalTimer b(g1, {.default_required = 3000}), h(g2, {.default_required = 3000}),
-          p(g3, {.default_required = 3000});
-      LevelPool pool(4);
-      h.set_dense_fraction(fraction);
-      p.set_dense_fraction(fraction);
-      p.set_parallel_grain(8);
-      Rng rng(23);
-      for (int round = 0; round < 40; ++round) {
-        for (int k = 0; k < 1 + round % 13 * 7; ++k) {
-          const auto e = static_cast<EdgeId>(rng.uniform(0, el.num_edges() - 1));
-          const Delay d = 100 * rng.unit();
-          b.set_edge_delay(e, d);
-          h.set_edge_delay(e, d);
-          p.set_edge_delay(e, d);
+    for (double fraction : {0.0, 0.05, 0.3, 2.0})
+      for (double stop : {0.0, 0.1, 2.0}) {  // never stop early, the default, stop after every level
+        const EdgeList el = generate({.kind = kind, .nodes = 5000, .seed = 8, .fanout = 2.5, .layers = 60});
+        CsrGraph g1(el), g2(el), g3(el);
+        IncrementalTimer b(g1, {.default_required = 3000}), h(g2, {.default_required = 3000}),
+            p(g3, {.default_required = 3000});
+        LevelPool pool(4);
+        h.set_dense_fraction(fraction);
+        p.set_dense_fraction(fraction);
+        h.set_dense_exit(stop);
+        p.set_dense_exit(stop);
+        p.set_parallel_grain(8);
+        Rng rng(23);
+        for (int round = 0; round < 40; ++round) {
+          for (int k = 0; k < 1 + round % 13 * 7; ++k) {
+            const auto e = static_cast<EdgeId>(rng.uniform(0, el.num_edges() - 1));
+            const Delay d = 100 * rng.unit();
+            b.set_edge_delay(e, d);
+            h.set_edge_delay(e, d);
+            p.set_edge_delay(e, d);
+          }
+          const auto sb = b.update(IncMode::LevelBuckets), sh = h.update(IncMode::HybridBuckets),
+                     sp = p.update(IncMode::ParallelHybrid, &pool);
+          for (const IncrementalStats& s : {sh, sp}) {
+            CHECK_EQ(sb.at_changed, s.at_changed);
+            CHECK_EQ(sb.rt_changed, s.rt_changed);
+            CHECK_EQ(sb.changed_nodes, s.changed_nodes);
+            CHECK(s.forward_evals >= sb.forward_evals);
+            CHECK(s.backward_evals >= sb.backward_evals);
+            if (fraction > 1) CHECK_EQ(sb.forward_evals + sb.backward_evals, s.forward_evals + s.backward_evals);
+          }
+          CHECK_EQ(sh.forward_evals, sp.forward_evals);
+          CHECK_EQ(sh.backward_evals, sp.backward_evals);
+          CHECK(bit_equal(b.state(), h.state()));
+          CHECK(bit_equal(b.state(), p.state()));
         }
-        const auto sb = b.update(IncMode::LevelBuckets), sh = h.update(IncMode::HybridBuckets),
-                   sp = p.update(IncMode::ParallelHybrid, &pool);
-        for (const IncrementalStats& s : {sh, sp}) {
-          CHECK_EQ(sb.at_changed, s.at_changed);
-          CHECK_EQ(sb.rt_changed, s.rt_changed);
-          CHECK_EQ(sb.changed_nodes, s.changed_nodes);
-          CHECK(s.forward_evals >= sb.forward_evals);
-          CHECK(s.backward_evals >= sb.backward_evals);
-          if (fraction > 1) CHECK_EQ(sb.forward_evals + sb.backward_evals, s.forward_evals + s.backward_evals);
-        }
-        CHECK_EQ(sh.forward_evals, sp.forward_evals);
-        CHECK_EQ(sh.backward_evals, sp.backward_evals);
-        CHECK(bit_equal(b.state(), h.state()));
-        CHECK(bit_equal(b.state(), p.state()));
       }
-    }
 }
 
 TEST(conservative_region_bounds_early_stop_work) {
