@@ -19,7 +19,7 @@ for r in csv.DictReader(open(sys.argv[1])):
     if r["phase"] != "incremental" or r["correctness_pass"] != "true":
         continue
     f = dict(kv.split("=", 1) for kv in r["notes"].split(";") if "=" in kv)
-    run = r["run_id"].rsplit("-", 1)[1]
+    run = r["run_id"]  # whole id: retried points keep their own run ids, numbered from 001
     if r["algorithm"] == "hybrid_buckets":
         value_of_run[run] = float(f[param])
     t[(run, r["representation"], r["topology"], r["update_dist"], r["update_ratio"], r["seed"], r["algorithm"])].append(
