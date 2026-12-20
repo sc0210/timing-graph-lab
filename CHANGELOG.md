@@ -66,9 +66,9 @@ are listed under **Changed**, because they break comparability with earlier resu
   level the changed nodes feed. A sweep stops early after a level where fewer than `--dense-exit`
   (0.1) of the nodes changed, and the nodes it changed queue their dependents past that level.
   Same values and changed nodes as `level_buckets`. `configs/hybrid_incremental.json`,
-  `configs/hybrid_fraction.json`, "Experiment H" sections in `analyze_results.py`,
-  `scripts/choose_dense_fraction.py` (leave-one-seed-out choice of the fraction), and traces
-  accept `update hybrid_buckets`.
+  `configs/hybrid_fraction.json`, `configs/hybrid_exit.json`, "Experiment H" sections in
+  `analyze_results.py`, `scripts/choose_hybrid_setting.py` (leave-one-seed-out choice of either
+  setting), and traces accept `update hybrid_buckets`.
 - Incremental rows record the time spent applying the edits as `apply_us` in `notes`; it stays
   part of `runtime_us`.
 - `--inc-mode level_buckets` (`IncMode::LevelBuckets`): early-stop incremental update with one

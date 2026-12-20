@@ -34,7 +34,7 @@ Section numbers (§) refer to the experiment plan *EDA Timing Graph 實驗環境
 | `scripts/plot_results.py` | The three §12.1 figures: runtime vs size, parallel speedup, incremental speedup (needs matplotlib) |
 | `env.sh` | Sourceable shell environment: PATH, variables, `tgl_*` helpers |
 | `.github/` | CI workflows (GCC/Clang, ASan/UBSan, TSan, clang-format, smoke suite); issue and PR templates |
-| `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C), `narrow_levels` (Exp. D), `layout`, `layout_incremental` and `layout_ordered` (Exp. F), `parallel_incremental` (Exp. G), `hybrid_incremental` and `hybrid_fraction` (Exp. H) |
+| `configs/*.json` | `smoke`, `baseline` (Exp. B/E), `scaling` (Exp. A), `parallel` (Exp. D), `parallel_tbb` (Exp. D + oneTBB), `incremental` (Exp. C), `narrow_levels` (Exp. D), `layout`, `layout_incremental` and `layout_ordered` (Exp. F), `parallel_incremental` (Exp. G), `hybrid_incremental`, `hybrid_fraction` and `hybrid_exit` (Exp. H) |
 | `docs/netlist_to_sta.zh-TW.md` | Illustrated, animated guide (Traditional Chinese): from netlist to timing graph to slack; figures by `scripts/draw_sta_guide.py` |
 | `docs/learning_notes.zh-TW.md` | Learning notes (Traditional Chinese): mechanisms worth studying in OpenSTA and Tatum, their status here, experiment log |
 | `docs/usage.md` | Building, running, configs, CSV columns, oneTBB, shell environment |

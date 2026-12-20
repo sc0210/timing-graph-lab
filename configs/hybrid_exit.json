@@ -1,0 +1,40 @@
+{
+  "name": "hybrid_exit",
+  "description": "Experiment H: hybrid_buckets for several dense exits (dense_fraction auto: 0.4 on csr, 0.3 on csr_level) next to level_buckets and the serial full recompute, 1M nodes, three seeds, for a leave-one-seed-out choice of dense_exit.",
+  "repetitions": 5,
+  "warmup": 1,
+  "matrix": {
+    "topology": [
+      "layered",
+      "reconvergent",
+      "random"
+    ],
+    "nodes": [
+      1000000
+    ],
+    "layers": [
+      100
+    ],
+    "fanout": [
+      4
+    ],
+    "seed": [
+      20261017,
+      20261018,
+      20261019
+    ],
+    "representation": "csr,csr_level",
+    "algorithm": "incremental",
+    "update_ratio": "0.001,0.01",
+    "update_dist": "localized,distributed,critical",
+    "inc_mode": "level_buckets,hybrid_buckets",
+    "threads": "1",
+    "dense_exit": [
+      0,
+      0.05,
+      0.1,
+      0.2,
+      0.3
+    ]
+  }
+}
