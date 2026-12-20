@@ -125,8 +125,9 @@ class IncrementalTimer {
   double dense_exit_ = 0.1;
   // The current sweep: its levels, and per level the farthest level fed by a node it changed.
   std::vector<std::uint32_t> sweep_run_, run_reach_;
-  // Per node: changed by the sweep that last visited its level. Every visit rewrites the whole
-  // level, so the flags are current on the levels in sweep_run_, the only ones ever read.
+  // Per position in level_nodes_: changed by the sweep that last visited its level. Every visit
+  // rewrites the whole level, so the flags are current on the levels in sweep_run_, the only ones
+  // ever read. By position, not node id, so a sweep writes them in order even on csr.
   std::vector<std::uint8_t> sweep_changed_;
   std::vector<std::uint8_t> level_swept_;      // levels swept in this update, either direction
   std::vector<std::uint32_t> swept_levels_;    // the same, as a list

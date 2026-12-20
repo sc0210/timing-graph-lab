@@ -161,27 +161,31 @@ void IncrementalTimer::evaluate_shared(bool forward, std::span<const NodeId> nod
 }
 
 // Evaluates every node of a level slice; a changed node extends w.reach instead of queuing.
-// Most nodes of a swept level change or not at random, so the loop selects instead of branching
-// and keeps its counters local. It writes neither slack nor a changed list: update() recomputes
-// slack on swept levels and clears changed_ whole. Unchanged nodes keep their bits.
-// sweep_changed_ is rewritten for every node, so it says what this visit changed.
+// It writes neither slack nor a changed list: update() recomputes slack on swept levels and
+// clears changed_ whole. Unchanged nodes keep their bits.
+// sweep_changed_ is rewritten for every position of the slice, so it says what this visit changed.
+// It is indexed by position in level_nodes_, so these writes are sequential on every layout.
+// Everything else is written only for changed nodes: val[v] and changed_[v] are random accesses on
+// csr, and doing them for every node (as selects, which a store on every node had led GCC to emit)
+// made csr sweeps 10-30 % slower at equal work.
 template <bool Forward>
 void IncrementalTimer::sweep_level(std::span<const NodeId> nodes, Worker& w) {
   std::vector<Delay>& val = Forward ? s_.at : s_.rt;
   const std::vector<std::uint32_t>& reach = Forward ? reach_fwd_ : reach_bwd_;
   std::uint64_t changed = 0, newly = 0;
   std::int64_t r = w.reach;
-  for (NodeId v : nodes) {
-    const Delay old = val[v];
+  std::uint8_t* const flag = sweep_changed_.data() + (nodes.data() - level_nodes_.data());
+  for (std::size_t i = 0; i < nodes.size(); ++i) {
+    const NodeId v = nodes[i];
     const Delay nv = Forward ? eval_arrival(g_, s_.at, c_, v) : eval_required(g_, s_.rt, c_, v);
-    const bool c = nv != old;
-    val[v] = c ? nv : old;
-    changed += c;
-    newly += c & !changed_[v];
-    changed_[v] |= static_cast<std::uint8_t>(c);
-    sweep_changed_[v] = static_cast<std::uint8_t>(c);
-    const std::int64_t cand = c ? std::int64_t{reach[v]} : r;
-    r = Forward ? std::max(r, cand) : std::min(r, cand);
+    const bool c = nv != val[v];
+    flag[i] = static_cast<std::uint8_t>(c);
+    if (!c) continue;
+    val[v] = nv;
+    ++changed;
+    newly += !changed_[v];
+    changed_[v] = 1;
+    r = Forward ? std::max<std::int64_t>(r, reach[v]) : std::min<std::int64_t>(r, reach[v]);
   }
   w.reach = r;
   w.level_changed = changed;
@@ -217,8 +221,8 @@ void IncrementalTimer::propagate_buckets(bool forward, LevelPool* pool, bool hyb
       for (std::uint32_t j : sweep_run_) {
         if (forward ? run_reach_[j] <= last : run_reach_[j] >= last) continue;
         for (std::size_t i = level_offset_[j]; i < level_offset_[j + 1]; ++i) {
+          if (!sweep_changed_[i]) continue;
           const NodeId v = level_nodes_[i];
-          if (!sweep_changed_[v]) continue;
           for (const Arc& a : forward ? g_.fanout(v) : g_.fanin(v))
             if (forward ? level_[a.node] > last : level_[a.node] < last) schedule(a.node);
         }
