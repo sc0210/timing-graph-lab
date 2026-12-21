@@ -1,0 +1,64 @@
+{
+  "config": {
+    "name": "hybrid_exit_retry_random_20261017",
+    "description": "Experiment H: hybrid_buckets for several dense exits (dense_fraction auto: 0.4 on csr, 0.3 on csr_level) next to level_buckets and the serial full recompute, 1M nodes, three seeds, for a leave-one-seed-out choice of dense_exit.",
+    "repetitions": 5,
+    "warmup": 1,
+    "matrix": {
+      "topology": [
+        "random"
+      ],
+      "nodes": [
+        1000000
+      ],
+      "layers": [
+        100
+      ],
+      "fanout": [
+        4
+      ],
+      "seed": [
+        20261017
+      ],
+      "representation": "csr,csr_level",
+      "algorithm": "incremental",
+      "update_ratio": "0.001,0.01",
+      "update_dist": "localized,distributed,critical",
+      "inc_mode": "level_buckets,hybrid_buckets",
+      "threads": "1",
+      "dense_exit": [
+        0,
+        0.05
+      ]
+    }
+  },
+  "config_path": "/tmp/claude-1000/s/483357981254/scratchpad/retry_exit/random_20261017.json",
+  "config_sha256": "4c0eb808e931b0457a1e68486e9aba90a38a5f9e2244cd5e3396a993803d1285",
+  "started": "20261221-012250",
+  "commit": "7119165bab30",
+  "dirty": false,
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "compiler_version": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "cxx_flags": " -O3 -DNDEBUG",
+  "cpu": "Intel(R) Core(TM) i5-10500T CPU @ 2.30GHz",
+  "logical_cpus": 12,
+  "mem_total_bytes": 33370472448,
+  "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "kernel": "7.0.0-44-generic",
+  "cpu_governor": "powersave",
+  "loadavg_at_start": "3.94 3.28 2.60",
+  "env": {},
+  "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
+  "tbb_engines": "ON",
+  "tbb_source": "bundled",
+  "perf": false,
+  "gates": {
+    "A_B_release_tests": true,
+    "C_asan_ubsan": true,
+    "C_tsan": true
+  },
+  "finished": "20261221-012701",
+  "loadavg_at_end": "1.26 2.08 2.25",
+  "failed_points": []
+}

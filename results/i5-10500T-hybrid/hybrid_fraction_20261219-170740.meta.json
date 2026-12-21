@@ -1,0 +1,75 @@
+{
+  "config": {
+    "name": "hybrid_fraction",
+    "description": "Experiment H: hybrid_buckets for several dense fractions (dense_exit 0.1) next to level_buckets and the serial full recompute, 1M nodes, three seeds, for a leave-one-seed-out choice per representation.",
+    "repetitions": 5,
+    "warmup": 1,
+    "matrix": {
+      "topology": [
+        "layered",
+        "reconvergent",
+        "random"
+      ],
+      "nodes": [
+        1000000
+      ],
+      "layers": [
+        100
+      ],
+      "fanout": [
+        4
+      ],
+      "seed": [
+        20261017,
+        20261018,
+        20261019
+      ],
+      "representation": "csr,csr_level",
+      "algorithm": "incremental",
+      "update_ratio": "0.001,0.01",
+      "update_dist": "localized,distributed,critical",
+      "inc_mode": "level_buckets,hybrid_buckets",
+      "dense_fraction": [
+        0.2,
+        0.3,
+        0.4,
+        0.5,
+        0.7,
+        1.0
+      ],
+      "threads": "1",
+      "dense_exit": [
+        0.1
+      ]
+    }
+  },
+  "config_path": "configs/hybrid_fraction.json",
+  "config_sha256": "cabe06cbc03285c0c6fcd8fd176223709edd5cd6ead6181663bd2c20617b34cd",
+  "started": "20261219-170740",
+  "commit": "d5f01f287e88",
+  "dirty": false,
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "compiler_version": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "cxx_flags": " -O3 -DNDEBUG",
+  "cpu": "Intel(R) Core(TM) i5-10500T CPU @ 2.30GHz",
+  "logical_cpus": 12,
+  "mem_total_bytes": 33370472448,
+  "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "kernel": "7.0.0-44-generic",
+  "cpu_governor": "powersave",
+  "loadavg_at_start": "3.28 3.11 2.48",
+  "env": {},
+  "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
+  "tbb_engines": "ON",
+  "tbb_source": "bundled",
+  "perf": false,
+  "gates": {
+    "A_B_release_tests": true,
+    "C_asan_ubsan": true,
+    "C_tsan": true
+  },
+  "finished": "20261219-190050",
+  "loadavg_at_end": "1.05 1.10 1.12",
+  "failed_points": []
+}

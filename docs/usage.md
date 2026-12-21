@@ -34,6 +34,7 @@ baseline: 100,000 nodes, 100 layers, fanout target 4, seed 20261017, update rati
 | Exp. E — BFS/DFS/Kahn | `baseline.json` | traversal cost + same propagation over Kahn vs DFS orders |
 | Exp. F — node order (not in the plan) | `layout.json`, `layout_incremental.json`, `layout_ordered.json` | CSR vs CSR renumbered in level order, full and incremental; `level_buckets` vs `early_stop`; control with unshuffled input |
 | Exp. G — parallel incremental (not in the plan) | `parallel_incremental.json` | `parallel_buckets` at 2/4/6 threads vs `level_buckets` and vs the parallel full recompute |
+| Exp. H — hybrid incremental (not in the plan) | `hybrid_incremental.json`, `hybrid_fraction.json`, `hybrid_exit.json` | `hybrid_buckets` / `parallel_hybrid` (sweep dense levels) vs `level_buckets` / `parallel_buckets` and the full recompute; `--dense-fraction` 0.2–1, `--dense-exit` |
 
 Run one, then summarize it (results land in `results/`):
 

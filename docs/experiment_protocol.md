@@ -44,7 +44,7 @@ freshly allocated structures.
 | `arrival`, `required` / `dag_parallel_tbb` | resetting the atomic counters + one dependency-driven pass, arena already running | comparison |
 | `edge_insert` / `append` (list) | inserting ⌈1 % · \|E\|⌉ forward edges with `add_edge` | — |
 | `edge_insert` / `rebuild` (CSR) | rebuilding the CSR from the extended edge list | copying the edge list |
-| `incremental` / `conservative`, `early_stop`, `level_buckets`, `parallel_buckets` | applying all edge-delay changes + one `update()` | reset, comparison, affected-region preview |
+| `incremental` / `conservative`, `early_stop`, `level_buckets`, `parallel_buckets`, `hybrid_buckets`, `parallel_hybrid` | applying all edge-delay changes + one `update()`; the applying part alone is in `notes` as `apply_us` | reset, comparison, affected-region preview |
 | `full_recompute` / `pull` | arrival + required + slack on the modified delays, cached topological order | comparison |
 
 Derived quantities:
@@ -65,6 +65,15 @@ Derived quantities:
   thread pool (spin barrier) exists before the clock starts. Each repetition also times a
   `full_recompute` / `level_parallel_spin_merged` row on the same pool: arrival, required and slack
   with the cached levels, so pool start and levelization are in neither number.
+- `hybrid_buckets` and `parallel_hybrid` produce the same values and changed nodes as `level_buckets`,
+  but evaluate whole levels once a bucket holds `--dense-fraction` of its level (default `auto`: 0.4
+  on `csr`, 0.3 on `csr_level`), so they evaluate more nodes. A sweep stops after a level where fewer
+  than `--dense-exit` (default 0.05) of the nodes changed. `parallel_hybrid` runs like
+  `parallel_buckets`; when both are in one run, only the first parallel mode adds the parallel
+  `full_recompute` rows. Hybrid rows record both settings in `notes` (`dense_fraction`,
+  `dense_exit`).
+- A `full_recompute` row does not include applying the edits, an `incremental` row does. `apply_us`
+  lets an analysis compare both ways; Experiment H reports both.
 - `level_buckets` evaluates exactly the same nodes as `early_stop`; only the queue differs
   (one bucket per level instead of a priority queue). Its level table is built in the
   `IncrementalTimer` constructor, which is not timed, like the topological order.

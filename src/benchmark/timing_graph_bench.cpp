@@ -74,6 +74,8 @@ struct Options {
   std::vector<std::string> update_dists = {"localized", "distributed", "critical"};
   std::vector<std::string> inc_modes = {"conservative", "early_stop"};
   double insert_ratio = 0.01;
+  double dense_fraction = -1;  // < 0: auto, see dense_fraction_for()
+  double dense_exit = 0.05;
   int repetitions = 10;
   int warmup = 2;
   double source_arrival_spread = 0;  // a0 of each source uniform in [0, spread]
@@ -115,9 +117,14 @@ void usage() {
                          oneTBB, no levels); tbb* need a TBB build      (spin,block)
   --update-ratio LIST    incremental update ratios                     (0,0.01,0.05,0.10)
   --update-dist LIST     localized,distributed,critical                (all three)
-  --inc-mode LIST        conservative,early_stop,level_buckets,parallel_buckets
-                         (conservative,early_stop); parallel_buckets runs once per
-                         --threads value and adds a parallel full recompute
+  --inc-mode LIST        conservative,early_stop,level_buckets,parallel_buckets,
+                         hybrid_buckets,parallel_hybrid (conservative,early_stop);
+                         parallel_* run once per --threads value; the first one
+                         adds a parallel full recompute
+  --dense-fraction X     hybrid_*: sweep a whole level when its bucket holds at
+                         least X of it, or auto = 0.4 on csr, 0.3 on csr_level (auto)
+  --dense-exit X         hybrid_*: stop a sweep after a level where fewer than X
+                         of its nodes changed; 0 never stops early     (0.05)
   --insert-ratio R       edges inserted in the structure phase, x|E|   (0.01)
   --source-arrival-spread X   a0 of each source uniform in [0, X]      (0)
   --period P             sink required time (default: max arrival)
@@ -146,6 +153,8 @@ IncMode parse_inc_mode(const std::string& m) {
   if (m == "early_stop") return IncMode::EarlyStop;
   if (m == "level_buckets") return IncMode::LevelBuckets;
   if (m == "parallel_buckets") return IncMode::ParallelBuckets;
+  if (m == "hybrid_buckets") return IncMode::HybridBuckets;
+  if (m == "parallel_hybrid") return IncMode::ParallelHybrid;
   throw std::invalid_argument("unknown inc mode " + m);
 }
 
@@ -207,6 +216,11 @@ Options parse(int argc, char** argv) {
       o.update_dists = split(val());
     else if (k == "--inc-mode")
       o.inc_modes = split(val());
+    else if (k == "--dense-fraction") {
+      const std::string v = val();
+      o.dense_fraction = v == "auto" ? -1 : std::stod(v);
+    } else if (k == "--dense-exit")
+      o.dense_exit = std::stod(val());
     else if (k == "--insert-ratio")
       o.insert_ratio = std::stod(val());
     else if (k == "--source-arrival-spread")
@@ -737,6 +751,13 @@ UpdateSet make_update_set(const EdgeList& el, const Options& o, const TimingStat
   return u;
 }
 
+// Hybrid modes: --dense-fraction, or by default the fraction picked per representation in
+// Experiment H (leave-one-seed-out over three seeds; results/i5-10500T-hybrid/README.md).
+double dense_fraction_for(const Options& o, const std::string& repr) {
+  if (o.dense_fraction >= 0) return o.dense_fraction;
+  return repr == "csr_level" ? 0.3 : 0.4;
+}
+
 // `input` and `input_ref` select the update sets (by edge id, which relabeling keeps), so every
 // representation gets the same edits; cx holds the graph to time.
 void bench_incremental(const EdgeList& input, const TimingState& input_ref, const Context& cx,
@@ -748,6 +769,9 @@ void bench_incremental(const EdgeList& input, const TimingState& input_ref, cons
   if (el.num_edges() == 0) return;
   CsrGraph g(el);
   IncrementalTimer timer(g, c);
+  const double dense_fraction = dense_fraction_for(o, repr);
+  timer.set_dense_fraction(dense_fraction);
+  timer.set_dense_exit(o.dense_exit);
   const Levels levels = levelize(g, timer.topo_order());
   for (const auto& dist : o.update_dists)
     for (double ratio : o.update_ratios) {
@@ -760,9 +784,14 @@ void bench_incremental(const EdgeList& input, const TimingState& input_ref, cons
       for (auto [e, d] : u.changes) timer.set_edge_delay(e, d);
       const AffectedRegion region = timer.affected_region();
 
+      auto is_parallel = [](IncMode m) { return m == IncMode::ParallelBuckets || m == IncMode::ParallelHybrid; };
+      std::size_t first_parallel = o.inc_modes.size();
+      for (std::size_t mi = o.inc_modes.size(); mi-- > 0;)
+        if (is_parallel(parse_inc_mode(o.inc_modes[mi]))) first_parallel = mi;
       for (std::size_t mi = 0; mi < o.inc_modes.size(); ++mi) {
         const IncMode mode = parse_inc_mode(o.inc_modes[mi]);
-        const bool parallel = mode == IncMode::ParallelBuckets;
+        const bool parallel = is_parallel(mode);
+        const bool hybrid = mode == IncMode::HybridBuckets || mode == IncMode::ParallelHybrid;
         for (int threads : parallel ? o.threads : std::vector<int>{1}) {
           // Alive only while this thread count is measured: idle workers would disturb serial runs.
           std::optional<LevelPool> pool;
@@ -773,18 +802,23 @@ void bench_incremental(const EdgeList& input, const TimingState& input_ref, cons
             timer.reset(el);  // plan §9.3 item 4: same initial delays and timing state every repetition
             Stopwatch sw;
             for (auto [e, d] : u.changes) timer.set_edge_delay(e, d);
+            const auto t_apply = sw.elapsed_ns();  // part of t_inc, also reported alone in notes
             const IncrementalStats st = timer.update(mode, pool ? &*pool : nullptr);
             const auto t_inc = sw.elapsed_ns();
             const TimingState inc = timer.state();
             CompareResult cmp = compare_timing(inc, mref, o.tol);
 
-            char notes[200];
-            std::snprintf(
+            char notes[240];
+            const int len = std::snprintf(
                 notes, sizeof notes,
-                "affected_fwd=%llu;affected_bwd=%llu;at_changed=%llu;rt_changed=%llu;evals_fwd=%llu;evals_bwd=%llu",
+                "affected_fwd=%llu;affected_bwd=%llu;at_changed=%llu;rt_changed=%llu;evals_fwd=%llu;evals_bwd=%llu;"
+                "apply_us=%.1f",
                 (unsigned long long)region.fwd, (unsigned long long)region.bwd, (unsigned long long)st.at_changed,
                 (unsigned long long)st.rt_changed, (unsigned long long)st.forward_evals,
-                (unsigned long long)st.backward_evals);
+                (unsigned long long)st.backward_evals, double(t_apply) / 1e3);
+            if (hybrid && len > 0 && static_cast<std::size_t>(len) < sizeof notes)
+              std::snprintf(notes + len, sizeof notes - len, ";dense_fraction=%g;dense_exit=%g", dense_fraction,
+                            o.dense_exit);
             rep.add({.repr = repr,
                      .phase = "incremental",
                      .algorithm = o.inc_modes[mi],
@@ -801,7 +835,7 @@ void bench_incremental(const EdgeList& input, const TimingState& input_ref, cons
                      .cmp = cmp,
                      .notes = notes});
 
-            if (parallel) {
+            if (mi == first_parallel) {
               // Parallel Full Recompute baseline: same pool, same modified delays, slack included.
               TimingState p;
               p.resize(el.num_nodes);

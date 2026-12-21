@@ -20,6 +20,15 @@
 //                  one level never depend on each other, so the only shared writes are the
 //                  "already queued" flags and the bucket sizes, which are atomic. Same nodes
 //                  evaluated and same values as LevelBuckets for any thread count.
+//   HybridBuckets - LevelBuckets that switches to whole levels when a bucket holds at least
+//                  dense_fraction of its level ("pull"): every node of the level is evaluated
+//                  and changed nodes queue nothing. Instead the sweep goes on, level after
+//                  level, up to the farthest level any changed node feeds (precomputed per
+//                  node), then returns to buckets. It stops early when a level changes fewer
+//                  than dense_exit of its nodes: the dependents past that level of every node
+//                  the sweep changed are then queued. Nodes evaluated without a changed input
+//                  keep their value, so values and changed nodes equal LevelBuckets;
+//                  evaluations are a superset. ParallelHybrid does the same on a LevelPool.
 //
 // All recompute a node from ALL of its fanin (fanout for RT), never just the
 // modified edge, because another path may still determine the max/min.
@@ -34,7 +43,7 @@
 
 namespace tgl {
 
-enum class IncMode { Conservative, EarlyStop, LevelBuckets, ParallelBuckets };
+enum class IncMode { Conservative, EarlyStop, LevelBuckets, ParallelBuckets, HybridBuckets, ParallelHybrid };
 
 struct IncrementalStats {
   std::uint64_t updated_edges = 0;   // set_edge_delay calls that changed a delay
@@ -60,10 +69,16 @@ class IncrementalTimer {
   void set_edge_delay(EdgeId e, Delay d);
   // Size of the region the pending changes could affect (does not modify state).
   AffectedRegion affected_region();
-  // Propagates all pending changes. ParallelBuckets needs `pool`; the other modes ignore it.
+  // Propagates all pending changes. ParallelBuckets and ParallelHybrid need `pool`; the other modes ignore it.
   IncrementalStats update(IncMode mode = IncMode::EarlyStop, LevelPool* pool = nullptr);
   // Minimum nodes per thread in ParallelBuckets (>= 1). Tests lower it to run small graphs in parallel.
   void set_parallel_grain(std::size_t grain) { grain_ = grain < 1 ? 1 : grain; }
+  // Hybrid modes: a level is swept whole when its bucket holds >= fraction x its width.
+  // 0 sweeps every level that has work; anything above 1 never sweeps (= LevelBuckets).
+  void set_dense_fraction(double fraction) { dense_fraction_ = fraction; }
+  // Hybrid modes: a sweep stops after a level where fewer than exit x its width nodes changed,
+  // and the nodes it changed queue their dependents past that level. 0 never stops early.
+  void set_dense_exit(double exit) { dense_exit_ = exit; }
   // Recomputes everything from scratch with the cached topological order (Full Recompute baseline).
   void full_recompute();
   // Restores every delay from `el`, drops pending changes and recomputes (per-repetition reset).
@@ -78,10 +93,15 @@ class IncrementalTimer {
   struct alignas(64) Worker {
     IncrementalStats st;
     std::vector<NodeId> changed;
-    std::size_t queued = 0;  // nodes this thread queued in the current bucket
+    std::size_t queued = 0;         // nodes this thread queued in the current bucket
+    std::int64_t reach = 0;         // sweeps: farthest level fed by a node this thread changed
+    std::size_t level_changed = 0;  // sweeps: nodes this thread changed on the last level
   };
 
-  void propagate_buckets(bool forward, LevelPool* pool);
+  void propagate_buckets(bool forward, LevelPool* pool, bool hybrid);
+  template <bool Forward>
+  void sweep_level(std::span<const NodeId> nodes, Worker& w);
+  void finish_sweeps(LevelPool* pool);
   void evaluate_shared(bool forward, std::span<const NodeId> nodes, Worker& w);
   bool evaluate(bool forward, NodeId v, Worker& w);
   bool set_at(NodeId v, Delay nv, Worker& w);
@@ -97,6 +117,20 @@ class IncrementalTimer {
   // large as the level, so it can never overflow; bucket_size_[k] entries are in use.
   std::vector<std::uint32_t> level_, level_offset_, bucket_size_;
   std::vector<NodeId> bucket_;
+  // Hybrid: nodes grouped by level, and per node the last level its fanout reaches (forward)
+  // or the first level its fanin comes from (backward); its own level when it has none.
+  std::vector<NodeId> level_nodes_;
+  std::vector<std::uint32_t> reach_fwd_, reach_bwd_;
+  double dense_fraction_ = 0.3;
+  double dense_exit_ = 0.05;
+  // The current sweep: its levels, and per level the farthest level fed by a node it changed.
+  std::vector<std::uint32_t> sweep_run_, run_reach_;
+  // Per position in level_nodes_: changed by the sweep that last visited its level. Every visit
+  // rewrites the whole level, so the flags are current on the levels in sweep_run_, the only ones
+  // ever read. By position, not node id, so a sweep writes them in order even on csr.
+  std::vector<std::uint8_t> sweep_changed_;
+  std::vector<std::uint8_t> level_swept_;      // levels swept in this update, either direction
+  std::vector<std::uint32_t> swept_levels_;    // the same, as a list
   std::vector<NodeId> seeds_fwd_, seeds_bwd_;  // pending: dst / src of changed edges
   std::uint64_t pending_edges_ = 0;
   // Scratch flags, all zero between calls.

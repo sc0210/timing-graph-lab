@@ -37,7 +37,8 @@ FLAGS = {
     "fanout": "--fanout", "seed": "--seed", "delay_dist": "--delay-dist",
     "representation": "--representation", "algorithm": "--algorithm", "threads": "--threads",
     "barrier": "--barrier", "update_ratio": "--update-ratio", "update_dist": "--update-dist",
-    "inc_mode": "--inc-mode", "insert_ratio": "--insert-ratio",
+    "inc_mode": "--inc-mode", "dense_fraction": "--dense-fraction", "dense_exit": "--dense-exit",
+    "insert_ratio": "--insert-ratio",
     "source_arrival_spread": "--source-arrival-spread", "period": "--period",
     "oracle_max_edges": "--oracle-max-edges",
 }

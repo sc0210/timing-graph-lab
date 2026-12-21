@@ -1,0 +1,63 @@
+{
+  "config": {
+    "name": "hybrid_exit_retry_reconvergent_20261017_try3",
+    "description": "Experiment H: hybrid_buckets for several dense exits (dense_fraction auto: 0.4 on csr, 0.3 on csr_level) next to level_buckets and the serial full recompute, 1M nodes, three seeds, for a leave-one-seed-out choice of dense_exit.",
+    "repetitions": 5,
+    "warmup": 1,
+    "matrix": {
+      "topology": [
+        "reconvergent"
+      ],
+      "nodes": [
+        1000000
+      ],
+      "layers": [
+        100
+      ],
+      "fanout": [
+        4
+      ],
+      "seed": [
+        20261017
+      ],
+      "representation": "csr,csr_level",
+      "algorithm": "incremental",
+      "update_ratio": "0.001,0.01",
+      "update_dist": "localized,distributed,critical",
+      "inc_mode": "level_buckets,hybrid_buckets",
+      "threads": "1",
+      "dense_exit": [
+        0.3
+      ]
+    }
+  },
+  "config_path": "/tmp/claude-1000/s/483357981254/scratchpad/retry_exit/try3_reconvergent_20261017.json",
+  "config_sha256": "68b5c47addd62e24cf7d5540b0c5f42d2ac1a98a032c9de74b00752a7b73b072",
+  "started": "20261221-083516",
+  "commit": "7119165bab30",
+  "dirty": false,
+  "build_type": "Release",
+  "cxx_compiler": "/usr/bin/c++",
+  "compiler_version": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "cxx_flags": " -O3 -DNDEBUG",
+  "cpu": "Intel(R) Core(TM) i5-10500T CPU @ 2.30GHz",
+  "logical_cpus": 12,
+  "mem_total_bytes": 33370472448,
+  "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "kernel": "7.0.0-44-generic",
+  "cpu_governor": "powersave",
+  "loadavg_at_start": "3.32 3.00 1.86",
+  "env": {},
+  "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
+  "tbb_engines": "ON",
+  "tbb_source": "bundled",
+  "perf": false,
+  "gates": {
+    "A_B_release_tests": true,
+    "C_asan_ubsan": true,
+    "C_tsan": true
+  },
+  "finished": "20261221-083718",
+  "loadavg_at_end": "1.78 2.47 1.80",
+  "failed_points": []
+}
