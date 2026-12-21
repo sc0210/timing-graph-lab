@@ -75,7 +75,7 @@ struct Options {
   std::vector<std::string> inc_modes = {"conservative", "early_stop"};
   double insert_ratio = 0.01;
   double dense_fraction = -1;  // < 0: auto, see dense_fraction_for()
-  double dense_exit = 0.1;
+  double dense_exit = 0.05;
   int repetitions = 10;
   int warmup = 2;
   double source_arrival_spread = 0;  // a0 of each source uniform in [0, spread]
@@ -124,7 +124,7 @@ void usage() {
   --dense-fraction X     hybrid_*: sweep a whole level when its bucket holds at
                          least X of it, or auto = 0.4 on csr, 0.3 on csr_level (auto)
   --dense-exit X         hybrid_*: stop a sweep after a level where fewer than X
-                         of its nodes changed; 0 never stops early     (0.1)
+                         of its nodes changed; 0 never stops early     (0.05)
   --insert-ratio R       edges inserted in the structure phase, x|E|   (0.01)
   --source-arrival-spread X   a0 of each source uniform in [0, X]      (0)
   --period P             sink required time (default: max arrival)

@@ -122,7 +122,7 @@ class IncrementalTimer {
   std::vector<NodeId> level_nodes_;
   std::vector<std::uint32_t> reach_fwd_, reach_bwd_;
   double dense_fraction_ = 0.3;
-  double dense_exit_ = 0.1;
+  double dense_exit_ = 0.05;
   // The current sweep: its levels, and per level the farthest level fed by a node it changed.
   std::vector<std::uint32_t> sweep_run_, run_reach_;
   // Per position in level_nodes_: changed by the sweep that last visited its level. Every visit
