@@ -54,6 +54,15 @@ cost more, and structural edits will be much more expensive (full rebuild).
 100K / 500K / 1M nodes (≈ 40K–4M edges), 3 seeds, both representations,
 `--algorithm traversal,timing,structure`.
 
+> **Correction (2026-12-27).** The traversal ratios below were measured with glibc malloc's fast
+> bins on. Destroying one repetition's adjacency list left millions of small blocks there, and glibc
+> merged them at the next large allocation: the first `reserve` inside Kahn's sort. That added about
+> 200 ms to the list's `topo_sort` / `kahn` on 1M-node layered and reconvergent graphs, so a
+> 2.1–2.4× Kahn ratio was mostly this artifact. With fast bins off (now the default, see
+> `docs/experiment_protocol.md` §2), the 1M-node Kahn ratio is 1.15–1.30× on the i5-10500T
+> ([results](../results/i5-10500T-fastbins-off/README.md)). Propagation, DFS and BFS ratios barely
+> change, and CSR timings and the memory figures are unaffected. The tables below are kept as recorded.
+
 **4. Measurements** (scaling suite, [report](../results/scaling_report.md), [Fig. 1](../results/figures/fig1_runtime_vs_size.png)):
 
 | Metric (List ÷ CSR) | 10K nodes | 100K nodes | 1M nodes |
