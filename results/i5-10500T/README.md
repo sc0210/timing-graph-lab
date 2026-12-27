@@ -15,6 +15,10 @@ Figures: `figures/` (fig. 1 scaling, fig. 2 parallel_6core, fig. 3 incremental).
 
 ## Environment and caveats
 
+- Recorded with glibc malloc's fast bins on. The list-vs-CSR `topo_indegree` / `kahn` ratios in
+  `scaling_report.md` and `baseline_report.md` include a deferred malloc cleanup (about 200 ms at
+  1M nodes); see [`../i5-10500T-fastbins-off/`](../i5-10500T-fastbins-off/README.md) for the rerun.
+
 - 6 cores / 12 threads, 12 MB L3, 31 GB RAM, Ubuntu 24.04, GCC 13.3.0, Release, bundled oneTBB.
 - Turbo off (2.3 GHz maximum), governor `powersave`, threads not pinned.
 - Desktop in use, not an idle machine: the CPU was about 10–18 % busy overall, suites included.
