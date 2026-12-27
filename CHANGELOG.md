@@ -93,7 +93,18 @@ are listed under **Changed**, because they break comparability with earlier resu
 - The README is now one page. Its reference sections moved to `docs/usage.md` (runs, configs, CSV
   columns, sanitizers, oneTBB, shell environment) and `docs/design.md` (code layout, design decisions).
 
+### Changed
+- `timing_graph_bench` turns glibc malloc's fast bins off by default (`mallopt(M_MXFAST, 0)`);
+  `--malloc-fastbins` restores the old behavior, and `.meta.json` records `malloc_fastbins` and
+  `libc`. This changes timings of the adjacency list, so results are not comparable with earlier
+  ones: see the next entry.
+
 ### Fixed
+- Adjacency-list timings included a deferred cleanup by glibc malloc. Destroying one
+  repetition's `AdjacencyList` left millions of small blocks in malloc's fast bins, which were
+  merged at the next large allocation: the first `reserve` inside Kahn's sort. On 1M-node layered
+  and reconvergent graphs this added about 200 ms to `topo_indegree` / `kahn`, and the published
+  list-vs-CSR Kahn ratio (2.1–2.4×) was mostly this artifact. CSR timings are unaffected.
 - `LevelPool::run` on an empty graph (no levels) returned before its worker threads had read
   the job, so they could read the caller's destroyed `Levels` (use-after-return; crash with a
   reused pool). Found by the new engine fuzzer. The pool also stores the per-pass callback by

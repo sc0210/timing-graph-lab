@@ -13,11 +13,19 @@
 //   4. incremental (CSR, and csr_level when selected): update ratio x distribution x mode, with full_recompute baseline
 //   Every timed result is compared with the reference; correctness_pass is written on the
 //   same row, and the exit code is 2 if any comparison failed (Gate D).
+//
+// On glibc, malloc's fast bins are turned off unless --malloc-fastbins is given. With them on,
+// the small blocks freed when one repetition's AdjacencyList is destroyed are merged only at
+// the next large allocation, so that cleanup was billed to a later timed phase: about 200 ms
+// of Kahn's first allocation on a 1M-node layered graph (docs/experiment_protocol.md §2).
 #include <sys/resource.h>
 #ifdef __APPLE__
 #include <sys/sysctl.h>
 #endif
 #include <unistd.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -85,6 +93,7 @@ struct Options {
   std::string output;  // CSV path; empty = stdout
   std::string graph_stats_out, dump_graph;
   std::string commit = "unknown", run_id, notes;
+  bool malloc_fastbins = false;  // glibc: keep malloc's fast bins (off by default, see main)
 
   bool has(const std::string& a) const {
     return std::find(algorithms.begin(), algorithms.end(), a) != algorithms.end();
@@ -130,6 +139,8 @@ void usage() {
   --period P             sink required time (default: max arrival)
   --repetitions R        measured repetitions                          (10)
   --warmup W             unmeasured warm-up repetitions                (2)
+  --malloc-fastbins      keep glibc malloc's fast bins; off by default so that freeing one
+                         repetition's structures is not billed to a later timed phase
  validation
   --oracle-max-edges M   also run the O(VE) relaxation oracle when |E| <= M (20000)
   --tol-abs / --tol-rel  comparison tolerance (plan §7.4)              (1e-9, 1e-9)
@@ -247,6 +258,8 @@ Options parse(int argc, char** argv) {
       o.run_id = val();
     else if (k == "--notes")
       o.notes = val();
+    else if (k == "--malloc-fastbins")
+      o.malloc_fastbins = true;
     else if (k == "-h" || k == "--help") {
       usage();
       std::exit(0);
@@ -891,6 +904,9 @@ void bench_incremental(const EdgeList& input, const TimingState& input_ref, cons
 int main(int argc, char** argv) {
   try {
     Options o = parse(argc, argv);
+#ifdef __GLIBC__
+    if (!o.malloc_fastbins) mallopt(M_MXFAST, 0);  // merge freed blocks at free(), not later
+#endif
     if (o.run_id.empty())
       o.run_id = o.gen.kind + "-" + std::to_string(o.gen.nodes) + "-" + std::to_string(o.gen.seed) + "-" +
                  std::to_string(getpid());

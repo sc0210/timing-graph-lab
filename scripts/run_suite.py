@@ -177,6 +177,8 @@ def main():
         "thread_strategy": "fixed LevelPool (std::thread) or TbbPool (oneTBB task_arena) per thread count, created once per measurement and timed as pool_start",
         "tbb_engines": cmake_cache(build_dir, "TGL_HAVE_TBB"), "tbb_source": cmake_cache(build_dir, "TGL_TBB_SOURCE"),
         "perf": use_perf, "gates": gates if not args.skip_gates else "skipped",
+        "libc": " ".join(platform.libc_ver()).strip() or "unknown",
+        "malloc_fastbins": "--malloc-fastbins" in cfg.get("extra_args", []),
     }
 
     matrices = cfg["matrices"] if "matrices" in cfg else [cfg["matrix"]]

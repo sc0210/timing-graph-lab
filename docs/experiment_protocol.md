@@ -24,6 +24,15 @@ computation happen before any measured phase. Each repetition rebuilds the
 representation from the canonical edge list, so the phases of a repetition run on
 freshly allocated structures.
 
+On glibc, the benchmark turns malloc's fast bins off (`mallopt(M_MXFAST, 0)`) unless
+`--malloc-fastbins` is given; `.meta.json` records the setting as `malloc_fastbins`. With
+fast bins on, the millions of small blocks freed when a repetition's adjacency list is
+destroyed are merged only at the next large allocation, which falls inside a later timed
+phase. On a 1M-node layered graph that added about 200 ms to `topo_indegree` / `kahn` on
+the list, and made the list-vs-CSR Kahn ratio look like 2.1–2.4× instead of 1.2–1.3×
+(see the correction in `docs/report.md`, Experiment A). Results recorded before this change
+kept fast bins on.
+
 | phase / algorithm | Timed region | Not timed |
 |---|---|---|
 | `generate` | generator call (once per run) | validation, statistics |
